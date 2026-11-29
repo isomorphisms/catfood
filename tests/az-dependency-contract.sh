@@ -1,5 +1,5 @@
 #!/bin/sh
-# Contract fixture, not proof of a current Amazon product or a Grease build.
+# Exact-host Grease contract fixture with a closed HTTP response fixture.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 lane=${1:-}
@@ -39,6 +39,12 @@ if [ "$lane" = production ]; then
     exit 0
 fi
 
+grease=${CATFOOD_AZ_GREASE:-}
+case "$grease" in
+    /*) test -x "$grease" || { echo 'AZ fixture requires an executable qualified Grease' >&2; exit 2; } ;;
+    *) echo 'AZ fixture requires an absolute CATFOOD_AZ_GREASE path' >&2; exit 2 ;;
+esac
+
 # A checked-out candidate with a changed source and an old fixture is not
 # admitted simply because the commit was recorded in the manifest.
 tmp=$(mktemp -d)
@@ -68,7 +74,7 @@ cat > "$CATFOOD_AZ_PAGE" <<'HTML'
 <div data-component-type="s-search-result" data-asin="B000PEZ1L4"></div>
 </div></body></html>
 HTML
-result=$(bash "$checkout/bin/az" search 'catfood contract')
+result=$("$grease" "$checkout/bin/az" search 'catfood contract')
 expected_header=$(printf 'asin\tamount\tcurrency\tbuy_url\ttitle')
 [ "$(printf '%s\n' "$result" | sed -n 1p)" = "$expected_header" ] || {
     echo "AZ search contract drift: consumer TSV columns changed" >&2; exit 1;
@@ -80,7 +86,7 @@ grep -Fx "$(printf 'status\tEXTRACTED_UNVERIFIED')" "$AZ_SEARCH_STATUS_FILE" >/d
 cat > "$CATFOOD_AZ_PAGE" <<'HTML'
 <html><title>Robot Check</title><body>Enter the characters you see below</body></html>
 HTML
-if bash "$checkout/bin/az" search 'catfood contract' >"$tmp/out" 2>"$tmp/err"; then
+if "$grease" "$checkout/bin/az" search 'catfood contract' >"$tmp/out" 2>"$tmp/err"; then
     echo "AZ search contract drift: challenge was successful" >&2; exit 1
 else
     code=$?
@@ -89,7 +95,7 @@ else
 fi
 grep -Fx "$(printf 'status\tCHALLENGE')" "$AZ_SEARCH_STATUS_FILE" >/dev/null ||
     { echo "AZ search contract drift: missing challenge receipt" >&2; exit 1; }
-link=$(bash "$checkout/bin/az" link B000CCFXYY)
+link=$("$grease" "$checkout/bin/az" link B000CCFXYY)
 [ "$link" = 'https://www.amazon.com/dp/B000CCFXYY?tag=macguyver03-20' ] ||
     { echo "AZ search contract drift: affiliate-link contract changed" >&2; exit 1; }
 # A candidate that passes the host fixture still needs the exact Android
@@ -142,4 +148,4 @@ if verify_android_pins "$tmp/origin-mutant.tsv" >/dev/null 2>&1; then
     exit 1
 fi
 
-printf 'Cat Food AZ %s contract fixture PASS: source=%s sha256=%s (Bash simulation, not physical Android)\n' "$lane" "$actual" "$actual_digest"
+printf 'Cat Food AZ %s contract fixture PASS: source=%s sha256=%s (native Grease host fixture)\n' "$lane" "$actual" "$actual_digest"

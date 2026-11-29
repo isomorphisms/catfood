@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   amazon-az:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -34,8 +35,21 @@ jobs:
           ref: 5e3b55c85918d0cbdaa5f08432d5629de151286b
           path: _az/candidate
           persist-credentials: false
+      - name: Build the pinned native Grease executable
+        id: grease
+        uses: isomorphisms/ai-ci/grease-fixtures@76983db8e89eba874189baccad90c4aaca5cf6fd
       - name: Verify manifest and both AZ consumer contracts
+        shell: sh
+        env:
+          CATFOOD_AZ_GREASE: ${{ steps.grease.outputs.executable }}
         run: |
-          dash -n tests/az-dependency-contract.sh
+          sh -n tests/az-dependency-contract.sh
           sh tests/az-dependency-contract.sh production _az/production
           sh tests/az-dependency-contract.sh candidate _az/candidate
+      - name: Preserve the Grease build receipt
+        if: always() && steps.grease.outputs.receipt != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: az-grease-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ steps.grease.outputs.receipt }}
+          if-no-files-found: error
