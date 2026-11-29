@@ -115,9 +115,13 @@ EOF_STATUS
         return
     fi
     cf_elf=$("${CATFOOD_TOYBOX:-/system/bin/toybox}" readelf -h -l -d "$cf_binary") || return
+    # Toybox calls EM_AARCH64 arm64; GNU readelf calls it AArch64.
     if ! printf '%s\n' "$cf_elf" | awk -v class="$cf_class" -v machine="$cf_machine" '
         $1 == "Class:" && $2 == class {class_ok++}
-        $1 == "Machine:" && tolower($2) == machine {machine_ok++}
+        $1 == "Machine:" {
+            observed = tolower($2)
+            if (observed == machine || (machine == "aarch64" && observed == "arm64")) machine_ok++
+        }
         END {exit class_ok != 1 || machine_ok != 1}'
     then
         catfood_termux_error "$cf_command" 'wrong ELF class or ABI'

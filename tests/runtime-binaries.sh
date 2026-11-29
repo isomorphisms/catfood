@@ -105,6 +105,8 @@ c67_receipt=$CATFOOD_ROOT/receipts/runtime-binary-android-aarch64-jq.tsv
 cp "$c67_receipt" "$tmp/accepted-c67.tsv"
 install_c67 >/dev/null
 cmp "$tmp/accepted-c67.tsv" "$c67_receipt"
+CATFOOD_TEST_ELF_MACHINE=AArch64 install_c67 >/dev/null
+cmp "$tmp/accepted-c67.tsv" "$c67_receipt"
 reject_c67 'wrong ELF class or ABI' CATFOOD_TEST_ELF_MACHINE=ARM
 reject_c67 'wrong ELF loader: /lib/ld-linux-aarch64.so.1' CATFOOD_TEST_ELF_LOADER=/lib/ld-linux-aarch64.so.1
 reject_c67 'version probe exited 7' CATFOOD_TEST_JQ_VERSION_EXIT=7

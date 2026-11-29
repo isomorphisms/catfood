@@ -55,8 +55,8 @@ EOF_MLR
 #!/bin/sh
 [ "$*" = "readelf -h -l -d $5" ] || exit 2
 case $CATFOOD_TEST_TERMUX_ARCH in
-    arm) class=ELF32; machine=ARM; loader=/system/bin/linker ;;
-    aarch64) class=ELF64; machine=AArch64; loader=/system/bin/linker64 ;;
+    arm) class=ELF32; machine=arm; loader=/system/bin/linker ;;
+    aarch64) class=ELF64; machine=arm64; loader=/system/bin/linker64 ;;
     *) exit 2 ;;
 esac
 printf '  Class: %s\n  Machine: %s\n' "$class" "${CATFOOD_TEST_ELF_MACHINE:-$machine}"
