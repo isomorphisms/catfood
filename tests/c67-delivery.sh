@@ -83,6 +83,33 @@ CATFOOD_ANDROID_DELIVERY="$delivery" \
 CATFOOD_ANDROID_PACKAGES="$packages" \
     sh "$root/android/check.sh" ready c67 >/dev/null
 
+# Run the maintained C67 entrypoint from support acquisition through delivery
+# and runtime recording. Package manager, ELF and device facts are synthetic.
+(
+    . "$root/tests/runtime-binary-fixture.sh"
+    catfood_runtime_fixture "$tmp/termux" aarch64
+    cat > "$fake_bin/lua5.5" <<'EOF_LUA'
+#!/bin/sh
+case $1 in -e) printf 'catfood-lua=42';; -v) printf 'Lua 5.5.1\n';; *) exit 2;; esac
+EOF_LUA
+    cat > "$fake_bin/luac5.5" <<'EOF_LUAC'
+#!/bin/sh
+[ "$1" = -p ] && [ -f "$2" ]
+EOF_LUAC
+    chmod +x "$fake_bin/lua5.5" "$fake_bin/luac5.5"
+    export CATFOOD_SHIZUKU_STATE_DIR="$tmp/shizuku"
+    export PATH="$fake_bin:$PATH" CATFOOD_TEST_RELEASE="$release"
+    export CATFOOD_TARGET=c67 CATFOOD_DEVICE_ID=synthetic-c67
+    export CATFOOD_ROOT="$tmp/full-provision" CATFOOD_CACHE="$tmp/full-cache"
+    export CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages"
+    sh "$root/catfood" > "$tmp/full.log"
+    [ "$("$CATFOOD_ROOT/bin/c67-fixture")" = c67-pass ]
+    grep -Fqx 'scope	synthetic' "$CATFOOD_ROOT/receipts/c67-runtime.tsv"
+    grep -Fqx 'native_probe_result	PASS' "$CATFOOD_ROOT/receipts/c67-runtime.tsv"
+    grep -Fqx 'acceptance_authorization	NOT_VERIFIED' "$CATFOOD_ROOT/receipts/c67-runtime.tsv"
+    printf '%s\n' 'C67 provisioner reached Android delivery and recorded its jq probe (synthetic)'
+)
+
 PATH="$fake_bin:$PATH" \
 CATFOOD_TEST_RELEASE="$release" \
 CATFOOD_DEVICE_ID=synthetic-c67 \

@@ -4,6 +4,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 . "$root/android/target.sh"
 . "$root/android/content.sh"
+. "$root/android/runtime-support.sh"
 
 workspace=${CATFOOD_ROOT:-"$HOME/opt"}
 receipt=${CATFOOD_C67_RUNTIME_RECEIPT:-"$workspace/receipts/c67-runtime.tsv"}
@@ -46,48 +47,36 @@ case $page_size in
         ;;
 esac
 
-native_probe=$workspace/bin/jq
-[ -x "$native_probe" ] || {
-    printf 'MIRO C67 native probe is missing: %s\n' "$native_probe" >&2
-    exit 3
-}
 binary_manifest=${CATFOOD_BINARY_MANIFEST:-"$root/runtime-binaries.tsv"}
-probe_sha256=$(awk -F '\t' '$1 == "jq" && $4 == "linux-aarch64" && $5 == "file" {print $7; found++} END {if (found != 1) exit 1}' "$binary_manifest")
-if command -v sha256sum >/dev/null 2>&1; then
-    printf '%s  %s\n' "$probe_sha256" "$native_probe" | sha256sum -c - >/dev/null
-else
-    printf '%s  %s\n' "$probe_sha256" "$native_probe" | /system/bin/toybox sha256sum -c - >/dev/null
-fi
-probe_output=$("$native_probe" --version 2>&1) || {
-    printf '%s\n' 'MIRO C67 arm64 native jq probe failed' >&2
+binary_platform=android-aarch64
+catfood_termux_manifest "$binary_platform" "$binary_manifest" || {
+    printf '%s\n' 'MIRO C67 runtime observation requires declared Android support rows' >&2
     exit 3
 }
-case $probe_output in
-    jq-*) ;;
-    *)
-        printf 'MIRO C67 native jq probe returned unexpected output: %s\n' "$probe_output" >&2
-        exit 3
-        ;;
-esac
-
-binary_receipt=$workspace/receipts/runtime-binary-linux-aarch64-jq.tsv
-[ -f "$binary_receipt" ] || {
-    printf 'MIRO C67 native probe receipt is missing: %s\n' "$binary_receipt" >&2
+catfood_termux_require_package_manager
+binary_receipt=$workspace/receipts/runtime-binary-$binary_platform-jq.tsv
+native_probe=$workspace/bin/jq
+[ -f "$binary_receipt" ] && [ -L "$native_probe" ] &&
+[ "$(readlink "$native_probe")" = "$PREFIX/bin/jq" ] || {
+    printf '%s\n' 'MIRO C67 runtime observation requires the installed Termux jq and its receipt' >&2
     exit 3
 }
-awk -F '\t' 'NF!=2 || seen[$1]++ {exit 1}' "$binary_receipt" || {
-    printf '%s\n' 'ambiguous native probe receipt' >&2; exit 3;
-}
-grep -Fqx 'platform	linux-aarch64' "$binary_receipt" || {
-    printf '%s\n' 'MIRO C67 jq receipt is not the pinned linux-aarch64 asset' >&2
+binary_receipt_sha256=$(cf_hash "$binary_receipt")
+probe_sha256=$(cf_field "$binary_receipt" executable_sha256)
+[ "$probe_sha256" = "$(cf_hash "$native_probe")" ] || {
+    printf '%s\n' 'MIRO C67 runtime executable differs from its installation receipt' >&2
     exit 3
 }
-grep -Fqx 'runtime_probe_result	PASS' "$binary_receipt" || {
-    printf '%s\n' 'MIRO C67 jq receipt does not contain a passing runtime probe' >&2
+observation=$(catfood_termux_observe jq jq "$binary_platform" "$binary_manifest")
+printf '%s\n' "$observation" | cmp -s - "$binary_receipt" || {
+    printf '%s\n' 'MIRO C67 runtime observation differs from its installation receipt' >&2
     exit 3
 }
+probe_output=$(cf_field "$binary_receipt" runtime_probe_evidence)
 
 [ "$(cf_hash "$native_probe")" = "$probe_sha256" ] &&
+[ "$(cf_hash "$binary_receipt")" = "$binary_receipt_sha256" ] &&
+[ "$(cf_hash "$binary_manifest")" = "$(cf_field "$binary_receipt" manifest_sha256)" ] &&
 [ "$(catfood_android_getprop ro.build.fingerprint)" = "$fingerprint" ] &&
 [ "$(catfood_android_getprop ro.product.model)" = "$model" ] &&
 [ "$(catfood_android_getprop ro.product.device)" = "$product" ] &&
@@ -115,8 +104,8 @@ mkdir -p "$(dirname -- "$receipt")"
     printf 'native_probe_result\tPASS\n'
     printf 'procedure_sha256\t%s\n' "$(cf_hash "$0")"
     printf 'binary_manifest_sha256\t%s\n' "$(cf_hash "$binary_manifest")"
-    printf 'native_probe_receipt_sha256\t%s\n' "$(cf_hash "$binary_receipt")"
-    printf 'scope\t%s\n' "$(if [ -n "${CATFOOD_GETPROP:-}${CATFOOD_BINARY_MANIFEST:-}" ] || [ ! -x /system/bin/getprop ]; then printf synthetic; else printf physical-observation; fi)"
+    printf 'native_probe_receipt_sha256\t%s\n' "$binary_receipt_sha256"
+    printf 'scope\t%s\n' "$(if [ -n "${CATFOOD_GETPROP:-}${CATFOOD_BINARY_MANIFEST:-}${CATFOOD_TOYBOX:-}" ] || [ ! -x /system/bin/getprop ]; then printf synthetic; else printf physical-observation; fi)"
     printf 'acceptance_authorization\tNOT_VERIFIED\n'
 } > "$receipt.tmp.$$"
 if [ -f "$receipt" ]; then

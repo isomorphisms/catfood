@@ -27,7 +27,7 @@ self, two-node, and longer cycles before installation begins.
 
 Cat Food installs those declared packages before checking `install_requires` and `runtime_requires`. Package-manager use is therefore visible in the manifest instead of being an implicit repair step. Compiler toolchains and unfinished compiler backends remain build-host concerns unless a future delivery decision explicitly changes that boundary.
 
-The normal `./catfood` path installs jq and Miller from the separate pinned platform-binary feed before Android product delivery begins. jq therefore remains a declared runtime command requirement for consumers such as `az`, but it is no longer declared as a Termux package to fetch. If the pinned jq binary is absent, product delivery fails instead of silently replacing that mechanism with `pkg install jq`. Miller is installed by the same feed as the `mlr` command. These utility binaries are control-plane/runtime conveniences, not product rows in `delivery.tsv`.
+The normal `./catfood` path selects the Termux jq and Miller support-package rows in [`runtime-binaries.tsv`](../runtime-binaries.tsv) before Android product delivery begins. It uses the installed Termux package database to check each executable, verifies its ABI and Bionic loader, and exercises JSON or CSV computation. For an absent support package it invokes Termux's `pkg install` unless package acquisition is disabled. The receipt records the package version and dependencies, executable SHA-256, ELF metadata and probe result. A failed probe stops the provisioner at that stage. Consumers such as `az` continue to declare `command:jq` as a runtime requirement.
 
 ## Package modes
 

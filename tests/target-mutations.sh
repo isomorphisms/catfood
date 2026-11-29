@@ -6,7 +6,8 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 for mutant in unknown-as-tablet cross-receipt; do
     subject="$tmp/$mutant"
     mkdir -p "$subject"
-    cp -R "$root/android" "$root/tests" "$root/ci" "$root/catfood" "$root/provision.sh" "$root/repository-aliases.tsv" "$subject/"
+    cp -R "$root/android" "$root/tests" "$root/ci" "$root/catfood" "$root/provision.sh" \
+        "$root/install-binaries.sh" "$root/install-lua.sh" "$root/runtime-binaries.tsv" "$root/repository-aliases.tsv" "$subject/"
     case $mutant in
         unknown-as-tablet)
             sed 's/if (known == "") { print "termux"; exit }/if (known == "") { print "tablet"; exit }/' \
