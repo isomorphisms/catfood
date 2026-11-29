@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: isomorphisms/ai-ci
-          ref: 8410839b2e2197cfc51466972c478470332a3456
+          ref: c103acab56add1bcf64727572e0c73affa12c946
           path: _ai-ci
       - name: Qualify the pinned ICK native compiler
         id: ick
