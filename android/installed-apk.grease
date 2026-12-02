@@ -1,0 +1,87 @@
+set -eu -o pipefail
+
+var package = $1
+var target = $2
+var workspace = $3
+var android_bin = $4
+
+proc fail(status) {
+    printf 'status\t%s\n' "$status" >&2
+    exit 2
+}
+
+try {
+    printf '%s\n' "$package" | awk '
+        END { exit !(NR == 1 && $0 ~ /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/) }
+    '
+}
+if (_error.code !== 0) { fail INVALID_PACKAGE }
+
+# Both transports run the same read-only probe under Android's system shell.
+# Android's pm path lists ApplicationInfo.sourceDir first, then split APKs.
+proc android_probe() {
+    cat <<'PROBE'
+package=$1
+android_bin=$2
+expected_uid=$3
+
+outcome() { printf 'status\t%s\n' "$1"; exit 0; }
+
+if [ "$expected_uid" = shell ] && [ "$("$android_bin/id" -u)" != 2000 ]; then
+    outcome SHIZUKU_SHELL_REQUIRED
+fi
+user=$("$android_bin/am" get-current-user) || outcome ANDROID_USER_UNAVAILABLE
+case $user in ''|*[!0-9]*) outcome ANDROID_USER_UNAVAILABLE ;; esac
+
+paths=$("$android_bin/pm" path --user "$user" "$package") || outcome PACKAGE_PATH_UNAVAILABLE
+first=$(printf '%s\n' "$paths" | "$android_bin/toybox" head -n 1)
+case $first in package:/*.apk) base=${first#package:} ;; *) outcome PACKAGE_PATH_UNAVAILABLE ;; esac
+
+digest_line=$("$android_bin/toybox" sha256sum "$base") || outcome APK_UNREADABLE
+digest=${digest_line%% *}
+new_paths=$("$android_bin/pm" path --user "$user" "$package") || outcome PACKAGE_CHANGED
+new_user=$("$android_bin/am" get-current-user) || outcome ANDROID_USER_UNAVAILABLE
+[ "$paths" = "$new_paths" ] && [ "$user" = "$new_user" ] || outcome PACKAGE_CHANGED
+printf 'android_user\t%s\napk_path\t%s\napk_sha256\t%s\n' "$user" "$base" "$digest"
+PROBE
+}
+var probe = $(android_probe)
+
+var result = ''
+var transport = 'android'
+try { setvar result = $("$android_bin/sh" -c "$probe" catfood-installed-android-apk "$package" "$android_bin" direct 2>/dev/null) }
+case "$result" in
+    status*PACKAGE_CHANGED) fail PACKAGE_CHANGED ;;
+    ''|status*)
+        if test "$target" != c67; then
+            test -n "$result" || fail APK_QUERY_UNAVAILABLE
+            fail "$(printf '%s\n' "$result" | cut -f2)"
+        fi
+        var rish = "$workspace/rish"
+        var dex = "$workspace/rish_shizuku.dex"
+        test -r "$rish" && test -r "$dex" || fail SHIZUKU_RISH_UNAVAILABLE
+        test ! -w "$dex" || fail SHIZUKU_DEX_WRITABLE
+        try {
+            setvar result = $(RISH_APPLICATION_ID=com.termux "$android_bin/sh" "$rish" -c "$probe" catfood-installed-android-apk "$package" "$android_bin" shell)
+        }
+        if (_error.code !== 0) { fail SHIZUKU_QUERY_FAILED }
+        setvar transport = 'shizuku-shell'
+        case "$result" in
+            status*) fail "$(printf '%s\n' "$result" | cut -f2)" ;;
+        esac
+        ;;
+esac
+
+try {
+    printf '%s\n' "$result" | awk -F '\t' '
+        NF != 2 || seen[$1]++ { exit 2 }
+        $1 == "android_user" && $2 ~ /^[0-9]+$/ { valid++; next }
+        $1 == "apk_path" && $2 ~ /^\/.*\.apk$/ { valid++; next }
+        $1 == "apk_sha256" && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ { valid++; next }
+        { exit 2 }
+        END { if (valid != 3) exit 2 }
+    '
+}
+if (_error.code !== 0) { fail INVALID_APK_OBSERVATION }
+
+printf 'package\t%s\ntarget\t%s\nlookup\t%s\n%s\n' "$package" "$target" "$transport" "$result"

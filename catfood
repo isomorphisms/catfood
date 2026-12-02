@@ -14,6 +14,7 @@ usage: ./catfood [--target]
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
        ./catfood plan-android-build APPLICATION_CONTRACT phone|c67 SOURCE_SHA
        ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY
+       ./catfood installed-android-apk PACKAGE
        ./catfood inspect|record|compare|packages|report
 
 Feed the selected Cat Food target.
@@ -457,6 +458,20 @@ case ${1:-} in
             exit 2
         fi
         exec grease "$root/android/acquire-apk.grease" "$root" "$2" "$3" "$4" "$5" "$6"
+        ;;
+    installed-android-apk)
+        [ "$#" -eq 2 ] || { usage >&2; exit 2; }
+        target=$(catfood_detect_android_target) || exit $?
+        catfood_android_require_device "$target" || exit $?
+        workspace=${CATFOOD_ROOT:-"$HOME/opt"}
+        runtime=$workspace/bin/grease
+        if [ ! -x "$runtime" ]; then
+            runtime=$(command -v grease) || {
+                printf 'status\tGREASE_UNAVAILABLE\n' >&2
+                exit 2
+            }
+        fi
+        exec "$runtime" "$root/android/installed-apk.grease" "$2" "$target" "$workspace" /system/bin
         ;;
     acquire)
         [ "$#" -eq 5 ] || { usage >&2; exit 2; }
