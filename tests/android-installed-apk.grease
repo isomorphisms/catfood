@@ -1,0 +1,100 @@
+set -eu
+
+var root = $(pwd)
+var temp = $(mktemp -d)
+trap --add EXIT { rm -rf -- "$temp" }
+var package = 'org.algebraicvarietyexplorer'
+var bin = "$temp/bin"
+var workspace = "$temp/runtime"
+mkdir "$bin" "$workspace"
+ln -s /bin/sh "$bin/sh"
+printf 'fixture base APK bytes\n' > "$temp/base.apk"
+printf 'fixture split bytes\n' > "$temp/split_config.arm64_v8a.apk"
+printf 'different path\n' > "$temp/replacement.apk"
+setglobal ENV.CATFOOD_FIXTURE = temp
+
+# Only the Android system-command boundary is simulated.
+cat > "$bin/am" <<'AM'
+#!/bin/sh
+test "$1" = get-current-user && printf '10\n'
+AM
+cat > "$bin/id" <<'ID'
+#!/bin/sh
+test "$1" = -u && printf '%s\n' "${CATFOOD_FIXTURE_UID:-2000}"
+ID
+cat > "$bin/pm" <<'PM'
+#!/bin/sh
+test "$*" = 'path --user 10 org.algebraicvarietyexplorer' || exit 2
+case $CATFOOD_FIXTURE_MODE in
+    missing) exit 1 ;;
+    hidden) [ "${CATFOOD_FIXTURE_SHELL:-}" = yes ] || exit 0 ;;
+    changed) [ ! -e "$CATFOOD_FIXTURE/hashed" ] ||
+        { printf 'package:%s/replacement.apk\n' "$CATFOOD_FIXTURE"; exit; } ;;
+esac
+printf 'package:%s/base.apk\npackage:%s/split_config.arm64_v8a.apk\n' "$CATFOOD_FIXTURE" "$CATFOOD_FIXTURE"
+PM
+cat > "$bin/toybox" <<'TOYBOX'
+#!/bin/sh
+if [ "$1" = sha256sum ]; then
+    case $CATFOOD_FIXTURE_MODE in
+        changed) : > "$CATFOOD_FIXTURE/hashed" ;;
+        bad_hash) printf 'not-a-digest  %s\n' "$2"; exit ;;
+    esac
+fi
+exec "$@"
+TOYBOX
+cat > "$workspace/rish" <<'RISH'
+#!/bin/sh
+test "$RISH_APPLICATION_ID" = com.termux || exit 2
+CATFOOD_FIXTURE_SHELL=yes /bin/sh "$@"
+RISH
+chmod 0700 "$bin/am" "$bin/id" "$bin/pm" "$bin/toybox"
+printf 'fixture DEX\n' > "$workspace/rish_shizuku.dex"
+chmod 0400 "$workspace/rish_shizuku.dex"
+
+proc expect_value(key, value) {
+    grep -Fx "$(printf '%s\t%s' "$key" "$value")" "$temp/result" >/dev/null
+}
+
+proc run_probe() {
+    grease "$root/android/installed-apk.grease" "$package" c67 "$workspace" "$bin"
+}
+
+proc expect_failure(status) {
+    if grease "$root/android/installed-apk.grease" "$package" c67 "$workspace" "$bin" > "$temp/result" 2> "$temp/error"; then
+        printf 'unexpected success, expected %s\n' "$status" >&2
+        exit 1
+    fi
+    test ! -s "$temp/result"
+    grep -Fx "$(printf 'status\t%s' "$status")" "$temp/error" >/dev/null
+}
+
+var expected_hash = $(sha256sum "$temp/base.apk" | cut -d ' ' -f1)
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'visible'
+run_probe > "$temp/result"
+expect_value lookup android
+expect_value android_user 10
+expect_value apk_path "$temp/base.apk"
+expect_value apk_sha256 "$expected_hash"
+
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'hidden'
+run_probe > "$temp/result"
+expect_value lookup shizuku-shell
+expect_value apk_sha256 "$expected_hash"
+
+setglobal ENV.CATFOOD_FIXTURE_UID = '0'
+expect_failure SHIZUKU_SHELL_REQUIRED
+setglobal ENV.CATFOOD_FIXTURE_UID = '2000'
+chmod 0600 "$workspace/rish_shizuku.dex"
+expect_failure SHIZUKU_DEX_WRITABLE
+test -w "$workspace/rish_shizuku.dex"
+chmod 0400 "$workspace/rish_shizuku.dex"
+
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'missing'
+expect_failure PACKAGE_PATH_UNAVAILABLE
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'bad_hash'
+expect_failure INVALID_APK_OBSERVATION
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'changed'
+expect_failure PACKAGE_CHANGED
+
+printf 'PASS installed APK: active user, base selection, SHA-256, C67 shell fallback, permission and replacement failures\n'

@@ -16,7 +16,9 @@ android/ensure-transfer-support.sh	stage-zero	sh	Acquire explicitly declared com
 android/verify-grease-package.sh	stage-zero	sh	Verify pinned native payload before installation or execution
 android/record-c67-runtime.sh	stage-zero	sh	Records the exact delivered runtime probe
 android/acquire-apk.grease	grease	grease	Checks downloaded APK bytes on a release delivery workbench
+android/installed-apk.grease	grease	grease	Reads and hashes the current Android user's installed base APK
 tests/android-apk-acquisition.grease	test	grease	Exercises reviewed index selection and handoff of the exact downloaded APK
+tests/android-installed-apk.grease	test	grease	Exercises installed APK lookup and C67 shell fallback
 tests/c67-delivery.sh	test	sh	Stage-zero shared-artifact and device-bound receipt probes
 tests/android-properties.sh	test	sh	Synthetic Android properties for bootstrap tests only
 tests/target-mutations.sh	test	sh	Known-bad classification and receipt mutants
