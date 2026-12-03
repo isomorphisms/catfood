@@ -1,0 +1,19 @@
+schema	catfood-host-receipt-v1
+job_id	catfood-fd8d0fd68e5f-github-x86_64
+repository	isomorphisms/catfood
+host_target	github-x86_64
+observed_os	Linux
+observed_release	Ubuntu-24.04
+observed_architecture	x86_64
+observed_abi	x86_64-linux-gnu
+observed_libc	glibc
+runtime_identity	github-hosted-runtime
+cpu_identity	AMD EPYC 7763 64-Core Processor
+observed_account	runner
+observed_hostname	runnervm0j63q
+storage_identity	/dev/root:/
+source_revision	fd8d0fd68e5f90a29b8dc961108efb56f69c7ef6
+evidence_kind	runtime
+qualification_state	current
+observation_kind	live
+artifact_available_until	not-applicable
