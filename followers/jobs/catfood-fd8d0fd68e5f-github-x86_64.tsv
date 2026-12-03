@@ -15,10 +15,10 @@ required	yes
 action	leader target for Cat Food commit fd8d0fd68e5f90a29b8dc961108efb56f69c7ef6 on github-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	runtime
 acceptance_action	sh followers/accept-x86.sh github
-state	pending
-last_attempt_commit	-
+state	accepted
+last_attempt_commit	fd8d0fd68e5f90a29b8dc961108efb56f69c7ef6
 blocker	-
-evidence	-
+evidence	catfood-fd8d0fd68e5f-github-x86_64.tsv
 depends_on	-
 reason	shared-portable
 superseded_by	-
