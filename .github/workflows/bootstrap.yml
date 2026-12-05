@@ -37,6 +37,7 @@ jobs:
           dash -n tests/android-crawlspace.sh
           dash -n tests/runtime-binaries.sh
           dash -n tests/lua.sh
+          dash -n tests/doctor.sh
           dash -n tests/entrypoint.sh
           dash -n ci/repositories.sh
           dash -n tests/repository-identities.sh
@@ -66,6 +67,9 @@ jobs:
       - name: Exercise Lua runtime contract
         shell: sh
         run: sh tests/lua.sh
+      - name: Verify runtime smoke output and exit status
+        shell: sh
+        run: sh tests/doctor.sh
       - name: Exercise cloud and generic Termux entrypoints
         shell: sh
         run: sh tests/entrypoint.sh
