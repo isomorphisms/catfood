@@ -44,6 +44,18 @@ check_stable() {
     fi
 }
 
+check_smoke_output() {
+    probe_name=$1 probe_expected=$2
+    shift 2
+    if probe_output=$("$workspace/bin/$probe_name" "$@" 2>/dev/null); then
+        [ "$probe_output" = "$probe_expected" ] && return 0
+        printf '%-22s runtime smoke returned unexpected output\n' "$probe_name" >&2
+    else
+        printf '%-22s runtime smoke command exited %s\n' "$probe_name" "$?" >&2
+    fi
+    return 1
+}
+
 for command_name in git curl jq lua luac R Rscript grease edric idris2 fieldmouse icu ib-smoke ithon osh ysh az abe fdroid-deploy fdroid-check-deployed catfood-update catfood-doctor catfood-import-config; do
     check_command "$command_name"
 done
@@ -60,34 +72,28 @@ if [ -x "$workspace/bin/ysh" ] && ! "$workspace/bin/ysh" -c 'echo' >/dev/null 2>
     printf '%-22s stable command not runnable\n' ysh >&2
     failures=1
 fi
-if [ -x "$workspace/bin/lua" ]; then
-    output=$("$workspace/bin/lua" -e 'local x=6*7; io.write("catfood-lua=" .. x)' 2>/dev/null || true)
-    if [ "$output" != catfood-lua=42 ]; then
-        printf '%-22s interpreter smoke failed\n' lua >&2
-        failures=1
-    fi
+if [ -x "$workspace/bin/lua" ] &&
+    ! check_smoke_output lua catfood-lua=42 -e 'local x=6*7; io.write("catfood-lua=" .. x)'
+then
+    failures=1
 fi
 if [ -x "$workspace/bin/luac" ] && ! "$workspace/bin/luac" -v >/dev/null 2>&1; then
     printf '%-22s compiler command not runnable\n' luac >&2
     failures=1
 fi
-if [ -x "$workspace/bin/grease" ]; then
-    output=$("$workspace/bin/grease" -c 'var answer = 6 * 7; write -- "grease=$answer"' 2>/dev/null || true)
-    if [ "$output" != grease=42 ]; then
-        printf '%-22s source interpreter smoke failed\n' grease >&2
-        failures=1
-    fi
+if [ -x "$workspace/bin/grease" ] &&
+    ! check_smoke_output grease grease=42 -c 'var answer = 6 * 7; write -- "grease=$answer"'
+then
+    failures=1
 fi
 if [ -x "$workspace/bin/idris2" ] && ! "$workspace/bin/idris2" --version >/dev/null 2>&1; then
     printf '%-22s stable command not runnable\n' idris2 >&2
     failures=1
 fi
-if [ -x "$workspace/bin/fieldmouse" ]; then
-    output=$("$workspace/bin/fieldmouse" -e 'console.log("catfood-fieldmouse");' 2>/dev/null || true)
-    if [ "$output" != catfood-fieldmouse ]; then
-        printf '%-22s interpreter smoke failed\n' fieldmouse >&2
-        failures=1
-    fi
+if [ -x "$workspace/bin/fieldmouse" ] &&
+    ! check_smoke_output fieldmouse catfood-fieldmouse -e 'console.log("catfood-fieldmouse");'
+then
+    failures=1
 fi
 if [ -x "$workspace/bin/ithon" ] && ! "$workspace/bin/ithon" -c 'x ← 42; assert x == 42' >/dev/null 2>&1; then
     printf '%-22s arrow syntax smoke failed\n' ithon >&2
@@ -116,10 +122,9 @@ fi
 # Optional until a source-pinned Kitchen build and package exist.
 # An absent command is never described as installed or accepted.
 if [ -x "$workspace/bin/nhtsa-vin" ]; then
-    if [ "$("$workspace/bin/nhtsa-vin" --version 2>/dev/null)" = 'nhtsa-vin 0.1.0' ]; then
+    if check_smoke_output nhtsa-vin 'nhtsa-vin 0.1.0' --version; then
         printf '%-22s executable present; live/Android acceptance unverified\n' nhtsa-vin
     else
-        printf '%-22s installed command version check failed\n' nhtsa-vin >&2
         failures=1
     fi
 else
