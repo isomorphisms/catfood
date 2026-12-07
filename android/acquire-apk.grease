@@ -8,6 +8,7 @@ var source_sha = $3
 var target = $4
 var aici = $5
 var destination = $6
+var mode = ${7:-release}
 
 proc fail(status) {
     printf 'status\t%s\n' "$status" >&2
@@ -22,7 +23,19 @@ case "$target" in phone|c67) ;; *) fail INVALID_TARGET ;; esac
 
 # Scope the selection to the reviewed Cat Food revision, even in a dirty checkout.
 var catfood_sha = $(git -C "$catfood" rev-parse HEAD)
-var index = $(git -C "$catfood" show "$catfood_sha:android/apk-delivery.tsv")
+var catalog = 'android/apk-delivery.tsv'
+var schema = 'aici-android-release-delivery-v1'
+var lane = 'release'
+case "$mode" in
+    experimental)
+        setvar catalog = 'android/apk-experimental.tsv'
+        setvar schema = 'catfood-android-experimental-delivery-v1'
+        setvar lane = 'test'
+        ;;
+    release) ;;
+    *) fail INVALID_DELIVERY_MODE ;;
+esac
+var index = $(git -C "$catfood" show "$catfood_sha:$catalog")
 var matrix = $(git -C "$catfood" show "$catfood_sha:android/application-targets.tsv")
 var abi = $(printf '%s\n' "$matrix" | awk -F '\t' -v target="$target" '
     $1 == target { count++; abi = $3 }
@@ -75,8 +88,11 @@ case "$row" in
 esac
 
 try {
-    printf '%s\n' "$row" | awk -F '\t' '
-        NF != 10 || $4 !~ /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/ ||
+    printf '%s\n' "$row" | awk -F '\t' -v mode="$mode" '
+        mode == "release" && NF != 10 { exit 2 }
+        mode == "experimental" && (NF != 13 || length($11) != 64 || $11 !~ /^[0-9a-f]+$/ ||
+            $12 !~ /^[1-9][0-9]*$/ || $13 !~ /^[1-9][0-9]*$/) { exit 2 }
+        $4 !~ /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/ ||
         $5 !~ /^[1-9][0-9]*$/ || $6 !~ /^[0-9a-f]+$/ || length($6) != 40 ||
         $7 !~ /^[0-9a-f]+$/ || length($7) != 40 ||
         $8 !~ /^[0-9a-f]+$/ || length($8) != 64 || $9 !~ /^[1-9][0-9]*$/ { exit 2 }
@@ -128,14 +144,20 @@ test "$actual_bytes" = "$expected_bytes" || fail APK_LENGTH_MISMATCH
 chmod 0400 "$candidate"
 
 var verified = "$scratch/verified.tsv"
-grease "$scratch/android-signing/check-delivery.grease" "$candidate" "$package" "$abi" "$target" > "$verified" || fail APK_VERIFICATION_FAILED
-awk -F '\t' -v pkg="$package" -v version="$version" -v abi="$abi" -v target="$target" -v digest="$expected_hash" -v size="$expected_bytes" '
+if (mode === 'experimental') {
+    var cert = $(printf '%s\n' "$row" | cut -f11)
+    git -C "$catfood" show "$catfood_sha:android/check-experimental-apk.grease" > "$scratch/android-signing/check-experimental-apk.grease" || fail VERIFIER_NOT_AVAILABLE
+    grease "$scratch/android-signing/check-experimental-apk.grease" "$candidate" "$package" "$abi" "$target" "$cert" > "$verified" || fail APK_VERIFICATION_FAILED
+} else {
+    grease "$scratch/android-signing/check-delivery.grease" "$candidate" "$package" "$abi" "$target" > "$verified" || fail APK_VERIFICATION_FAILED
+}
+awk -F '\t' -v pkg="$package" -v version="$version" -v abi="$abi" -v target="$target" -v digest="$expected_hash" -v size="$expected_bytes" -v schema="$schema" -v lane="$lane" '
     NF != 2 || seen[$1]++ { exit 2 }
     { value[$1] = $2 }
     END {
-        if (value["schema"] != "aici-android-release-delivery-v1" ||
+        if (value["schema"] != schema ||
             value["result"] != "PASS" || value["package"] != pkg || value["version_code"] != version ||
-            value["abi"] != abi || value["target"] != target || value["signing_lane"] != "release" ||
+            value["abi"] != abi || value["target"] != target || value["signing_lane"] != lane ||
             value["apk_sha256"] != digest || value["apk_bytes"] != size ||
             value["signer_cert_sha256"] !~ /^[0-9a-f]+$/ || length(value["signer_cert_sha256"]) != 64) exit 2
     }
@@ -148,7 +170,11 @@ git -C "$catfood" show "$catfood_sha:android/check-apk-native.pi" > "$scratch/ch
 var native_report = "$scratch/native.tsv"
 # The source Grease launcher exports its own Python 2 modules. Keep those
 # out of the checked Ithon frontend's Python 3 substrate.
-PYTHONPATH='' ithon "$scratch/check-apk-native.pi" "$candidate" > "$native_report" || fail APK_NATIVE_PAYLOAD_REJECTED
+var native_args = [candidate]
+if (mode === 'experimental') {
+    call native_args->append(abi)
+}
+PYTHONPATH='' ithon "$scratch/check-apk-native.pi" @native_args > "$native_report" || fail APK_NATIVE_PAYLOAD_REJECTED
 
 # Only the per-invocation private path is eligible. Callers consume it on success.
 var final_hash = $(sha256sum "$candidate" | cut -d ' ' -f1)
@@ -161,3 +187,8 @@ trap --remove EXIT HUP INT TERM
 printf 'apk_path\t%s\ncatfood_sha\t%s\nrepository\t%s\nsource_sha\t%s\nproducer_sha\t%s\nverifier_sha\t%s\n' \
     "$apk" "$catfood_sha" "$repository" "$source_sha" "$producer_sha" "$verifier_sha"
 cat "$verified" "$native_report"
+if (mode === 'experimental') {
+    var build_run = $(printf '%s\n' "$row" | cut -f12)
+    var publish_run = $(printf '%s\n' "$row" | cut -f13)
+    printf 'delivery_class\texperimental\nbuild_run\thttps://github.com/%s/actions/runs/%s\npublication_run\thttps://github.com/%s/actions/runs/%s\naici_accepted\tNOT_VERIFIED\ndevice_accepted\tNOT_VERIFIED\n' "$repository" "$build_run" "$repository" "$publish_run"
+}

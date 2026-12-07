@@ -1,0 +1,41 @@
+field	value
+repository	isomorphismes/young-tableaux
+release	https://github.com/isomorphismes/young-tableaux/releases/tag/v0.4.0-rc2
+build_source_commit	d218064ed9615903c1af9e734d3a159771d93961
+build_job	https://github.com/isomorphismes/young-tableaux/actions/runs/37561976376/job/112601061759
+publication_job	https://github.com/isomorphismes/young-tableaux/actions/runs/37562165457/job/112601662757
+publication_workflow_commit	c56b6afc80cd39cf041658d84d7808f7fdef4fae
+release_tag_commit	b2ffa7b25a415a550512c1ffb4eabfb99daec8c3
+fetcher_source	isomorphisms/catfood@dd370e50290bbed93c2e4c6e2235f1426fb210aa:android/fetch-apk.grease
+fetcher_route	catfood fetch-apk with disposable reviewed catalog rows
+package	org.functorialgames.youngtableaux
+version_code	9
+signer_cert_sha256	de9b1d47c5a65e6d46a204b79dd9ee566b9d3c9832ba81ebc4213d3392e92ff9
+a1_direct_url	https://github.com/isomorphismes/young-tableaux/releases/download/v0.4.0-rc2/young-tableaux-0.4.0-rc2-a1-armeabi-v7a.apk
+a1_apk_sha256	6a06f570ebbcae1a75d926ab66cfcf58e1850c8d1293d0cec59554a6a328fe57
+a1_apk_bytes	496105
+a1_native_member	lib/armeabi-v7a/libyoungtableaux.so
+c67_direct_url	https://github.com/isomorphismes/young-tableaux/releases/download/v0.4.0-rc2/young-tableaux-0.4.0-rc2-c67-arm64-v8a.apk
+c67_apk_sha256	3c56ae6aa61db662ea46a26a2c181bd6a393efc8096a7759ab96c621e55b58d6
+c67_apk_bytes	528871
+c67_native_member	lib/arm64-v8a/libyoungtableaux.so
+fetcher_checks	PASS: downloaded both direct APKs and verified their SHA-256 values. C67 repeat reused matching bytes.
+independent_host_checks	PASS: release-published checksums, aapt2 package/version/ABI, apksigner certificate
+aici_signing_revision	43e295b869ce0e004ff7ad245712de228cddf5a9
+aici_test_signer	PASS: ICK-built verifier matched observed certificate against package test lane
+release_consumer_route	catfood acquire-android-apk without experimental, phone and c67, using disposable committed release rows for both direct assets
+release_consumer_result	APK_VERIFICATION_FAILED for both APKs: UNREGISTERED_PACKAGE_LANE package=org.functorialgames.youngtableaux lane=release
+release_consumer_handoff	NO: neither invocation emitted an apk_path
+host_runtime	source Grease launcher with its Python 2 implementation substrate
+managed_runtime_qualification	NOT_VERIFIED
+admitted_release_index	NO
+physical_installation_and_launch	NOT_VERIFIED
+experimental_consumer_commit	9b03743ed587fe52e59603af38da015c5d87c237
+experimental_consumer_route	catfood acquire-android-apk, explicit experimental argument, committed experimental index, actual build source
+experimental_consumer_checks	Fresh independent direct downloads, expected package/version/ABI, stable AICI test signer, size/digest, ELF class/machine and native sections
+a1_experimental_result	PASS, 1 stripped armeabi-v7a ELF, 470464 uncompressed native bytes
+c67_experimental_result	PASS, 1 stripped arm64-v8a ELF, 502384 uncompressed native bytes
+experimental_stale_tag_request	MISSING_DELIVERY with STALE_SOURCE, no apk_path
+default_release_request	MISSING_DELIVERY, no apk_path
+producer_type	Application-owned paired NDK builder
+full_fp_aici_producer_acceptance	NOT_VERIFIED

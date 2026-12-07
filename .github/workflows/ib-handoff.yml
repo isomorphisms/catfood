@@ -3,15 +3,42 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: ib-handoff.yml
+      validation_job: handoff
   handoff:
+    needs: scope
+    permissions:
+      actions: read
+      contents: read
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: ib-handoff-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Record exact source and run actual Cat Food entrypoint fixtures
+        if: steps.admission.outputs.run == 'true'
         run: |
           git rev-parse HEAD
           git hash-object catfood
           sh tests/ib-handoff.sh
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

@@ -13,6 +13,8 @@ install-lua.sh	stage-zero	sh	Establishes the packaged Lua runtime before Grease 
 android/check.sh	stage-zero	sh	Validates total Android inventory coverage and package metadata
 android/target.sh	stage-zero	sh	Identity is checked before Grease delivery
 android/ensure-grease.sh	stage-zero	sh	Establish verified native Grease before any Grease procedure
+workspace/github-maintenance.sh	stage-zero	sh	Acquires pinned Kitchen source and diagnoses missing prerequisites before Grease renders the recipe
+tests/github-maintenance.sh	test	sh	Isolated non-root device task with a real source-backed Grease and pinned Kitchen inputs
 android/ensure-transfer-support.sh	stage-zero	sh	Acquire explicitly declared commodity Termux runtimes before Grease
 android/verify-grease-package.sh	stage-zero	sh	Verify pinned native payload before installation or execution
 android/record-c67-runtime.sh	stage-zero	sh	Records the exact delivered runtime probe
@@ -66,3 +68,5 @@ tests/workbench-scheduling.sh	test	sh	Offline source-state and Actions evidence 
 workspace/idric.sh	stage-zero	sh	Provisions pinned Chez and Idriç before either interpreter is available
 tests/workspace-idric.sh	test	sh	Executes fresh workspace installation, reuse and refusal cases before other tools exist
 tests/optional-csvkit.sh	test	sh	Stage-zero Android csvkit opt-in and Python 3 requirement fixtures
+workspace/jq.sh	stage-zero	sh	Installs the selected pinned JSON processor before task interpreters are available
+tests/workspace-jq.sh	test	sh	Checks isolated acquisition and semantic reuse from an empty task PATH

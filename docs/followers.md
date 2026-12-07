@@ -197,8 +197,10 @@ The follower workflow resolves the current integrated source state to the exact 
 
 One provisioned workbench also runs the current PR head's host assertions. Before
 reuse, the workflow requires that head to resolve to the identical non-control
-source state. Bootstrap, stage-zero, linkage, and full-workbench checks can reuse a successful
-job from the same branch after a ledger update. The workflow checks the
+source state. Validation workflows can reuse a successful job from the same branch after a ledger update.
+The SDF host matrix requires a successful result for each cell. Bundle checks
+also require the original build's unexpired artifact. Manual dispatch and the
+bundle release branch still execute the work requested for their exact head. The workflow checks the
 validation source, which includes workflows, test code, and follower policy.
 Only the jobs, receipts, host receipts, evidence and reconciliation records
 under `followers/` are excluded. Each run's summary links the original job's

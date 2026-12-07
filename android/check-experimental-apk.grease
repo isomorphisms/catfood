@@ -1,0 +1,31 @@
+# Workbench-only experimental handoff. The caller provides its private download
+# and materializes the package-signing registry from the indexed AICI revision.
+set -eu -o pipefail
+var apk = $1
+var package = $2
+var abi = $3
+var target = $4
+var expected_signer = $5
+var sdk = ENV.AICI_ANDROID_BUILD_TOOLS
+var verifier = ENV.AICI_ANDROID_SIGNING_VERIFIER
+var registry = "$(dirname -- "$0")/identities.tsv"
+
+# Match the parsed manifest, native archive layout and finished APK certificate.
+var manifest = $("$sdk/aapt2" dump badging "$apk")
+var actual_package = $(printf '%s\n' "$manifest" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+test "$actual_package" = "$package"
+var version = $(printf '%s\n' "$manifest" | sed -n "s/^package: .*versionCode='\\([^']*\\)'.*/\\1/p")
+var actual_abi = $(unzip -Z1 "$apk" | sed -n 's#^lib/\([^/]*\)/[^/]*\.so$#\1#p' | sort -u)
+test "$actual_abi" = "$abi"
+
+var report = $("$sdk/apksigner" verify --verbose --print-certs "$apk")
+var signers = $(printf '%s\n' "$report" | sed -n 's/^Number of signers: //p')
+test "$signers" = 1
+var signer = $(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+test "$signer" = "$expected_signer"
+"$verifier" verify "$registry" "$actual_package" test "$signer" >&2
+
+var digest = $(sha256sum -- "$apk" | cut -d ' ' -f1)
+var size = $(wc -c < "$apk" | tr -d '[:space:]')
+printf 'schema\tcatfood-android-experimental-delivery-v1\nresult\tPASS\npackage\t%s\nversion_code\t%s\nabi\t%s\ntarget\t%s\nsigning_lane\ttest\nsigner_cert_sha256\t%s\napk_sha256\t%s\napk_bytes\t%s\n' \
+    "$actual_package" "$version" "$actual_abi" "$target" "$signer" "$digest" "$size"

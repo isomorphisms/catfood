@@ -61,6 +61,37 @@ awk '
     END { exit failed }
 ' "$manifest"
 
+# The workbench follows this branch. Its separately reviewed head records the
+# observed producer material, including known-bad revisions.
+az_contract=$(awk -v default_manifest="$root/tools.tsv" '
+    /^[[:space:]]*($|#)/ { next }
+    FILENAME == ARGV[1] {
+        if (++pins != 1 || NF != 6 || $1 != "az" || length($5) != 40 ||
+            $5 ~ /[^0-9a-f]/ || $6 != "PINNED_KNOWN_BAD") {
+            print "AZ dependency contract: invalid production baseline in " FILENAME > "/dev/stderr"
+            failed = 1
+        }
+        repository=$2; branch=$3; submodules=$4; revision=$5; status=$6
+        next
+    }
+    $1 == "az" {
+        rows++
+        if ($2 != repository || $3 != branch || $4 != submodules) {
+            print "AZ dependency drift: expected " repository " " branch " " submodules ", observed " $2 " " $3 " " $4 > "/dev/stderr"
+            print "Review tools.tsv, repository-aliases.tsv and ci/az-consumers.tsv" > "/dev/stderr"
+            failed = 1
+        }
+    }
+    END {
+        if (pins != 1 || (ARGV[2] == default_manifest && rows != 1)) {
+            print "AZ dependency contract: missing production baseline or workbench manifest row" > "/dev/stderr"
+            failed = 1
+        }
+        if (failed) exit 1
+        print revision, status
+    }
+' "$root/ci/az-consumers.tsv" "$manifest")
+
 case ${1:-} in
     '')
         ;;
@@ -76,11 +107,26 @@ case ${1:-} in
                 ''|'#'*) continue ;;
             esac
 
-            if git ls-remote --exit-code --heads "$repository" "refs/heads/$branch" >/dev/null 2>&1; then
-                printf '%-32s %s\n' "$name" "$branch"
-            else
+            if ! remote=$(git ls-remote --exit-code --heads "$repository" "refs/heads/$branch"); then
                 printf '%-32s missing remote branch %s\n' "$name" "$branch" >&2
                 failures=1
+                continue
+            fi
+            if [ "$name" = az ]; then
+                expected=${az_contract% *}
+                ref=refs/heads/$branch
+                if [ "$remote" != "$(printf '%s\t%s' "$expected" "$ref")" ]; then
+                    printf 'AZ dependency drift: expected %s %s at %s; observed %s\n' "$repository" "$ref" "$expected" "$remote" >&2
+                    printf '%s\n' \
+                        'Review upstream bin/az and test/az-test.sh against the recorded source.' \
+                        'Review ci/az-consumers.tsv, update-tools.ysh launchers, doctor.sh and .github/workflows/followers.yml keyless HTML and credentialed token/catalog price fixtures. Check challenge/empty search separately.' \
+                        'Review android/packages.tsv ABI-specific pins and the Kitchen tasks/product-lookup/amazon-az.sh and Flexible Pipes scripts/amazon-az consumers.' >&2
+                    failures=1
+                    continue
+                fi
+                printf '%-32s %s %s %s (source identity only)\n' "$name" "$branch" "$expected" "${az_contract#* }"
+            else
+                printf '%-32s %s\n' "$name" "$branch"
             fi
         done < "$manifest"
         [ "$failures" -eq 0 ]

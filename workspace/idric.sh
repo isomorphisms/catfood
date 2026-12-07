@@ -3,7 +3,12 @@
 set -eu
 blocked() { printf 'BLOCKED\t%s\n' "$*" >&2; exit 1; }
 require() { command -v "$1" >/dev/null 2>&1 || blocked "missing stage-zero command: $1"; }
-case $#:${1:-} in 2:doctor|2:install|3:install) ;; *) blocked 'usage: workspace-idric doctor|install ABSOLUTE_WORKSPACE [ARCHIVE]' ;; esac
+case ${1:-} in
+    doctor) [ "$#" -eq 2 ] || blocked 'usage: workspace-idric doctor ABSOLUTE_WORKSPACE' ;;
+    install) [ "$#" -eq 2 ] || [ "$#" -eq 3 ] || blocked 'usage: workspace-idric install ABSOLUTE_WORKSPACE [ARCHIVE]' ;;
+    run) [ "$#" -ge 3 ] || blocked 'usage: workspace-idric run ABSOLUTE_WORKSPACE EXECUTABLE [ARG ...]' ;;
+    *) blocked 'expected workspace-idric doctor, install or run' ;;
+esac
 operation=$1
 workspace=$2
 case "$workspace" in /*) ;; *) blocked 'workspace path must be absolute' ;; esac
@@ -45,7 +50,7 @@ verify_package() (
 )
 if [ -e "$package" ] || [ -L "$package" ]; then
     verify_package "$package" || exit 1
-elif [ "$operation" = doctor ]; then
+elif [ "$operation" != install ]; then
     printf 'MISSING\t%s\n' "$package"; exit 1
 else
     for cmd in tar mktemp mv rm; do require "$cmd"; done
@@ -70,5 +75,23 @@ else
     # The no-clobber rename leaves any concurrent publisher or unowned path in place.
     mv -nT -- "$stage/$bundle" "$package" || blocked 'cannot place package in workspace'
     if [ -e "$stage/$bundle" ]; then verify_package "$package" || exit 1; fi
+fi
+if [ "$operation" = run ]; then
+    require realpath
+    launcher=$(realpath -e -- "$3") || blocked "missing Idriç executable: $3"
+    app=${launcher}_app
+    program=$app/${launcher##*/}.so
+    [ -f "$launcher" ] && [ -x "$launcher" ] && [ -f "$program" ] ||
+        blocked "expected a compiled Idriç Chez executable: $3"
+    shift 3
+    # Idriç embeds the build-time Chez path in the compiled program's shebang.
+    # Chez --program also accepts these bytes after installation or relocation.
+    exec "$package/bin/idric-env" /bin/sh -c '
+        app=$1; program=$2; shift 2
+        LD_LIBRARY_PATH=$app:$LD_LIBRARY_PATH
+        IDRIS2_INC_SRC=$app
+        export LD_LIBRARY_PATH IDRIS2_INC_SRC
+        exec "$CHEZ" --program "$program" "$@"
+    ' idric-run "$app" "$program" "$@"
 fi
 printf 'READY\tIdric@%s\t%s/bin/idric\t%s/%s\trun=%s\tartifact=%s\tsha256=%s\n' "$compiler" "$package" "$os" "$arch" "$run" "$artifact" "$archive_sha"

@@ -118,13 +118,15 @@ The submodule policy has three states: `none` declares no submodules; `recursive
 
 For operation-bound acquisition, `catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer` requires an explicit host workbench target and a full immutable commit. `workbench` consumes the inventory policy; `producer` turns a declared `skip` into exact recursive acquisition. It emits a canonical TSV material record and SHA-256, with no destination, timestamp or attempt fields. It never runs a compiler or producer. See [source acquisition](docs/source-closure.md) for the contract and evidence boundaries.
 
-`./check-manifest.sh --remote` validates workbench manifest structure and verifies that every named remote branch exists. `sh android/check.sh check` independently validates total Android inventory coverage and package metadata.
+`./check-manifest.sh --remote` validates the workbench manifest and checks each named remote branch. For AZ it also compares the live production head with `ci/az-consumers.tsv`. The recorded revision is known to leave keyless search results unclassified. A changed head fails the check and identifies the launchers, fixtures and downstream package pins to review. `sh android/check.sh check` independently validates Android inventory coverage and package metadata.
 
 Local checkout presence is a separate fact from inventory membership. `./catfood where [TOOL]` emits verified tab-separated `TOOL<TAB>ROLE<TAB>PATH` rows. It considers the running Cat Food control checkout, verified checkouts under the selected Cat Food workbench root, and additional machine-local paths explicitly recorded with `./catfood register TOOL ROLE PATH`. Registration and lookup both verify Git `origin` against Cat Food's repository inventory; stale paths or paths whose origin changes are not reported. Multiple locations for one repository are valid, with roles `workbench`, `acceptance`, `test`, `cache`, `control`, or `other`. The machine-local registry defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/catfood/checkouts.tsv` and may be overridden with `CATFOOD_CHECKOUTS`. Cat Food does not scan arbitrary storage or infer repositories from directory names. On phone and tablet, source repositories are normally absent by design; registration and lookup never clone them or change the runtime-consumer boundary.
 
 ### Repository transfers
 
-On a named Termux target, `./catfood ensure-grease` acquires the declared transfer support packages, including `gh`. Check `./catfood doctor github` to distinguish a missing CLI, unusable authentication, and a ready CLI. The check suppresses authentication output. Kitchen owns the [readable transfer procedure](https://github.com/isomorphisms/kitchen/blob/main/tasks/github-repository-transfer/HOW-TO-MOVE-A-GITHUB-REPOSITORY-TO-ANOTHER-ORGANIZATION.md). AICI tracks the [direct-command regression](https://github.com/isomorphisms/ai-ci/issues/191).
+For GitHub maintenance on a named Termux device, `./catfood github-maintenance install` acquires the declared support packages (including `gh`) and three checksum-pinned Kitchen files in `$CATFOOD_ROOT/packages/kitchen-github-transfer` (the default root is `~/opt`). It uses the existing Grease runtime to render and parse both supported transfer forms without executing either program. With `./catfood github-maintenance install /absolute/kitchen-checkout`, it reads the same reviewed bytes from that revision offline. An intact install can be reused offline.
+
+Run `./catfood doctor github` to check CLI availability, authentication and the installed recipe. It suppresses account output and prints the verified generator path. To print the direct command for a human, use `./catfood github-maintenance command SOURCE_OWNER REPOSITORY DESTINATION_OWNER`. Kitchen owns the [transfer procedure](https://github.com/isomorphisms/kitchen/blob/main/tasks/github-repository-transfer/HOW-TO-MOVE-A-GITHUB-REPOSITORY-TO-ANOTHER-ORGANIZATION.md). AICI tracks the [direct-command regression](https://github.com/isomorphisms/ai-ci/issues/191).
 
 New clones use the current repository addresses in `tools.tsv`. The finite,
 reviewed [repository alias list](repository-aliases.tsv) records former addresses,
@@ -174,6 +176,13 @@ reuse checks the [pinned material](workspace/idric-linux-x86_64.tsv), including
 entry types, file modes, symlinks, payload hashes, Chez arithmetic and compiler
 identity. An unavailable candidate or altered installation stops acquisition.
 
+Build your program with the compiler path in the receipt. To run its default
+Chez executable, use `./catfood workspace-idric run ABSOLUTE_WORKSPACE
+build/exec/PROGRAM [ARG ...]`. This invokes the bundled Chez directly, including
+when the workspace path contains spaces or you move the workspace and build
+directory after compiling. The generated launcher's shebang contains the
+original absolute interpreter path.
+
 GitHub retains this candidate until **2027-02-13 18:10 UTC**. A verified local
 archive continues to work after that date. Ordinary pull requests run the
 offline workspace regression tests. The manually dispatched **Workspace Idriç
@@ -189,6 +198,14 @@ material row and retention date together, then run `tests/workspace-idric.sh`
 with the new archive before adopting the renewal.
 
 ## Stage zero
+
+For a Linux workspace task that needs only a JSON processor, use
+`./catfood workspace-jq install ABSOLUTE_WORKSPACE`. This selects one jq row
+from [the runtime inventory](runtime-binaries.tsv) and prints the absolute
+executable path. Supply the pinned release executable as a final argument
+for offline acquisition. `workspace-jq doctor ABSOLUTE_WORKSPACE` checks
+the receipt and file digest and runs a query that selects active artifact IDs.
+Both commands work without an existing jq, Miller, Chez, or GitHub login.
 
 For a repository-fed workbench that only needs source acquisition without the core builds:
 

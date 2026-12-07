@@ -8,14 +8,18 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 usage() {
     cat <<'EOF'
 usage: ./catfood [--target]
+       ./catfood workspace-jq doctor|install ABSOLUTE_WORKSPACE [PINNED_JQ_FILE]
        ./catfood workspace-idric doctor|install ABSOLUTE_WORKSPACE [ARCHIVE]
+       ./catfood workspace-idric run ABSOLUTE_WORKSPACE EXECUTABLE [ARG ...]
        ./catfood help [tool]
        ./catfood doctor github
+       ./catfood github-maintenance install [KITCHEN_CHECKOUT]
+       ./catfood github-maintenance command SOURCE_OWNER REPOSITORY DESTINATION_OWNER
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
        ./catfood plan-android-build APPLICATION_CONTRACT phone|c67|tablet SOURCE_SHA [device-specific|universal]
-       ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY
+       ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY [experimental]
        ./catfood quiet plan phone|c67 [safe|attention|aggressive]
        ./catfood classify-android-target PRODUCT MODEL PRIMARY_ABI
        ./catfood android-profile PROFILE_ARGUMENTS...
@@ -484,12 +488,22 @@ case ${1:-} in
             printf '%s\n' 'GitHub CLI authentication unavailable for github.com'
             exit 1
         fi
+        sh "$root/workspace/github-maintenance.sh" doctor
         printf '%s\n' 'GitHub CLI ready for github.com'
         exit 0
+        ;;
+    github-maintenance)
+        case ${2:-} in install|command) ;; *) usage >&2; exit 2;; esac
+        shift
+        exec sh "$root/workspace/github-maintenance.sh" "$@"
         ;;
     workspace-idric)
         shift
         exec sh "$root/workspace/idric.sh" "$@"
+        ;;
+    workspace-jq)
+        shift
+        exec sh "$root/workspace/jq.sh" "$@"
         ;;
     ensure-grease)
         [ "$#" -eq 1 ] || exit 2
@@ -563,11 +577,11 @@ case ${1:-} in
         exec sh "$root/android/plan-build.sh" "$2" "$3" "$4" "${5:-device-specific}"
         ;;
     acquire-android-apk)
-        if [ "$#" -ne 6 ]; then
+        if [ "$#" -ne 6 ] && { [ "$#" -ne 7 ] || [ "$7" != experimental ]; }; then
             usage >&2
             exit 2
         fi
-        exec grease "$root/android/acquire-apk.grease" "$root" "$2" "$3" "$4" "$5" "$6"
+        exec grease "$root/android/acquire-apk.grease" "$root" "$2" "$3" "$4" "$5" "$6" "${7:-release}"
         ;;
     installed-android-apk)
         [ "$#" -eq 2 ] || { usage >&2; exit 2; }

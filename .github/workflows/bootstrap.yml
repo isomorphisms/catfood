@@ -15,6 +15,9 @@ jobs:
       validation_job: bootstrap
   bootstrap:
     needs: scope
+    permissions:
+      actions: read
+      contents: read
     if: needs.scope.outputs.run == 'true'
     concurrency:
       group: bootstrap-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
@@ -23,17 +26,26 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Enforce the Cat Food ai-ci contract
+        if: steps.admission.outputs.run == 'true'
         uses: isomorphisms/ai-ci@e342fc1e58bde3e7bcb82875b66f721725a600e8
         with:
           suite: ci/aici.suite.tsv
           root: .
       - name: Exercise workbench scheduling across bookkeeping commits
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/workbench-scheduling.sh
       - name: Check stage-zero syntax
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           dash -n bootstrap.sh
@@ -58,53 +70,68 @@ jobs:
           dash -n ci/repositories.sh
           dash -n tests/repository-identities.sh
       - name: Verify transferred repository identity and updates
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/repository-identities.sh
       - name: Exercise reconciled inventory and Shizuku preservation
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           sh tests/device-state.sh
           sh tests/shizuku-state.sh
       - name: Exercise Android delivery contracts
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-delivery.sh
       - name: Exercise approved Android obligation graph
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-obligations.sh
       - name: Verify exact published Reddit archives without launching Android
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-reddit-artifact.sh
       - name: Verify exact paired Ish archives without launching Android
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-ish-artifact.sh
       - name: Exercise cross-language target identity command boundary
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-target-cli.sh
       - name: Check ICU C67 publication and execution gates
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/icu-c67-acceptance.sh
       - name: Exercise Crawl Space Android runtime contract
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-crawlspace.sh
       - name: Exercise pinned runtime binary contracts
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/runtime-binaries.sh
       - name: Exercise Lua runtime contract
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/lua.sh
       - name: Verify runtime smoke output and exit status
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/doctor.sh
       - name: Exercise cloud and generic Termux entrypoints
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/entrypoint.sh
       - name: Feed toolchain with POSIX sh
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         env:
           CATFOOD_ROOT: ${{ runner.temp }}/cat-food
           CATFOOD_DEPTH: 1
         run: sh ./bootstrap.sh
       - name: Verify stable command launchers are installed
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         env:
           CATFOOD_ROOT: ${{ runner.temp }}/cat-food
@@ -112,3 +139,7 @@ jobs:
           # Bootstrap fetches sources; runtime behavior requires provisioning.
           test -x "$CATFOOD_ROOT/bin/az"
           test -x "$CATFOOD_ROOT/bin/abe"
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

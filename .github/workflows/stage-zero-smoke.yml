@@ -14,6 +14,9 @@ jobs:
       validation_job: stage-zero
   stage-zero:
     needs: scope
+    permissions:
+      actions: read
+      contents: read
     if: needs.scope.outputs.run == 'true'
     concurrency:
       group: stage-zero-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
@@ -22,9 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Check POSIX stage zero
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           for script in \
@@ -41,47 +51,64 @@ jobs:
             fi
           done
       - name: Verify the workbench manifest
-        if: ${{ hashFiles('check-manifest.sh', 'tools.tsv') != '' }}
+        if: steps.admission.outputs.run == 'true' && (hashFiles('check-manifest.sh', 'tools.tsv') != '')
         shell: sh
         run: |
           sh tests/check-manifest.sh
           sh ./check-manifest.sh --remote
       - name: Exercise cloud and generic Termux entrypoints
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/entrypoint.sh
       - name: Exercise optional Android csvkit provisioning
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/optional-csvkit.sh
       - name: Verify transferred repository identity and updates
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/repository-identities.sh
       - name: Verify immutable source closure and recursive acquisition
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/source-closure.sh
       - name: Verify named target profiles
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/targets.sh
       - name: Verify whole-inventory Android delivery contracts
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-delivery.sh
       - name: Verify approved Android obligation graph
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-obligations.sh
       - name: Verify MIRO C67 Android delivery mapping
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/c67-delivery.sh
       - name: Validate the retained C67 Grease live-transfer observation
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/c67-grease-live-transfer-observation.sh
       - name: Reject target and acceptance mutations
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/target-mutations.sh
       - name: Verify Crawl Space Android runtime contract
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-crawlspace.sh
       - name: Verify pinned runtime binary contracts
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/runtime-binaries.sh
       - name: Verify Android local client feed
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/android-local-clients.sh
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

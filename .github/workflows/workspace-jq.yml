@@ -1,0 +1,49 @@
+name: Workspace jq acquisition
+on:
+  pull_request:
+    paths:
+      - 'workspace/jq.sh'
+      - 'tests/workspace-jq.sh'
+      - 'install-binaries.sh'
+      - 'runtime-binaries.tsv'
+      - '.github/workflows/workspace-jq.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: workspace-jq.yml
+      validation_job: workspace
+  workspace:
+    needs: scope
+    permissions:
+      actions: read
+      contents: read
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: workspace-jq-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
+      - name: Install only the selected JSON processor and run real queries
+        if: steps.admission.outputs.run == 'true'
+        run: sh tests/workspace-jq.sh
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

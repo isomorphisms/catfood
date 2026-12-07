@@ -82,12 +82,19 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Set fresh workbench paths
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           printf 'CATFOOD_ROOT=%s/cat-food\nCATFOOD_PREFIX=%s/prefix\nCATFOOD_CACHE=%s/cache\n' \
             "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Provision one exact-source workbench for current-head acceptance
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         env:
           trigger: ${{ needs.follower-reconciliation.outputs.trigger }}
@@ -124,17 +131,20 @@ jobs:
             ! -user root -print -quit)
           test -z "$foreign_owner"
       - name: Exercise transferred checkouts with the provisioned stage-one shell
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         env:
           CATFOOD_TEST_STAGE_ONE: ${{ runner.temp }}/cat-food/bin/grease
         run: sh tests/repository-identities.sh
       - name: Exercise Ish acceptance sequencing with the installed Grease runtime
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         # Fixed Actions shell launches Grease; all fixture logic is Grease.
         run: |
           export PATH="$RUNNER_TEMP/cat-food/bin:$PATH"
           grease tests/ish-acceptance-fixtures.grease "$GITHUB_WORKSPACE"
       - name: Exercise keyless az through the installed Grease command path
+        if: steps.admission.outputs.run == 'true'
         # The shell field cannot use runner context. The fixed runner shell
         # only launches Grease; Grease still executes the acceptance program.
         shell: bash
@@ -176,6 +186,7 @@ jobs:
           test "$output" = "$expected"
           GREASE
       - name: Exercise stable price commands and az search
+        if: steps.admission.outputs.run == 'true'
         shell: bash
         env:
           CATFOOD_ROOT: ${{ runner.temp }}/cat-food
@@ -237,6 +248,7 @@ jobs:
           printf '%s\n' "$output"
           grep -F $'B098765432\t12.34\tUSD' <<<"$output"
       - name: Verify commands
+        if: steps.admission.outputs.run == 'true'
         env:
           CATFOOD_ROOT: ${{ runner.temp }}/cat-food
           CATFOOD_PREFIX: ${{ runner.temp }}/prefix
@@ -272,6 +284,7 @@ jobs:
               "$CATFOOD_ROOT/bin/catfood-doctor"
             '
       - name: Verify runtime provenance and exact-trigger follower assertions
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           sudo env \
@@ -290,6 +303,7 @@ jobs:
           done < "$evidence/checkouts.tsv"
           printf 'source_trigger\t%s\ntest_head\t%s\n' "$CATFOOD_TRIGGER" "$(git rev-parse HEAD)" > "$evidence/source.tsv"
       - name: Record the exact GitHub follower when one is required
+        if: steps.admission.outputs.run == 'true'
         id: github_follower
         shell: sh
         run: |
@@ -381,7 +395,7 @@ jobs:
           printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
           printf 'host_receipt=%s\n' "$host_receipt" >> "$GITHUB_OUTPUT"
       - name: Publish exact GitHub follower receipt
-        if: steps.github_follower.outputs.required == 'yes'
+        if: steps.admission.outputs.run == 'true' && (steps.github_follower.outputs.required == 'yes')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: github-x86_64-follower-receipt
@@ -390,8 +404,13 @@ jobs:
             ${{ steps.github_follower.outputs.host_receipt }}
           if-no-files-found: error
       - name: Publish resolved dependency provenance
+        if: steps.admission.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: workbench-provenance
           path: ${{ runner.temp }}/workbench-evidence
           if-no-files-found: error
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

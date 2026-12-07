@@ -1,0 +1,39 @@
+name: Workbench source decision
+description: Look for completed validation of the source currently checked out
+inputs:
+  policy:
+    description: JSON inputs from the workbench scope workflow
+    required: true
+  after_queue:
+    description: Recheck the current source after obtaining the validation concurrency slot
+    required: false
+    default: 'false'
+  matrix_job:
+    description: Exact display name of the matrix cell holding this slot
+    required: false
+    default: ''
+outputs:
+  run:
+    description: Whether direct validation is still needed
+    value: ${{ steps.scope.outputs.run }}
+  cancel_previous:
+    description: Whether this source supersedes earlier work
+    value: ${{ steps.scope.outputs.cancel_previous }}
+runs:
+  using: composite
+  steps:
+    - id: scope
+      shell: sh
+      env:
+        PREVIOUS: ${{ github.event.before }}
+        COMPARE_PUSH: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+        SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        REQUIRE_CURRENT_RUN: ${{ github.event_name == 'workflow_dispatch' || fromJSON(inputs.policy).require_current_run }}
+        ARTIFACT_USES_RUN_ID: ${{ fromJSON(inputs.policy).artifact_uses_run_id }}
+        ARTIFACT_PREFIX: ${{ fromJSON(inputs.policy).artifact_prefix }}
+        VALIDATION_JOB: ${{ inputs.matrix_job || fromJSON(inputs.policy).validation_job }}
+        WORKFLOW_FILE: ${{ fromJSON(inputs.policy).workflow_file }}
+        AFTER_QUEUE: ${{ inputs.after_queue }}
+        GH_TOKEN: ${{ github.token }}
+      run: sh ci/workbench-run.sh >> "$GITHUB_OUTPUT"
