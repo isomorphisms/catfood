@@ -17,6 +17,7 @@ reject() {
     grep -F "$reason" "$tmp/stdout" "$tmp/stderr" >/dev/null || { cat "$tmp/stderr" >&2; exit 1; }
 }
 reject MISSING "$root/catfood" workspace-idric doctor "$workspace"
+reject MISSING "$root/catfood" workspace-idric run "$workspace" missing
 printf '%s\n' 'corrupt archive' > "$tmp/bad.tar.gz"
 reject 'digest mismatch' "$root/catfood" workspace-idric install "$workspace" "$tmp/bad.tar.gz"
 # No outbound request. The downloader exits unsuccessfully, and no package is exposed.
@@ -45,14 +46,39 @@ identity=$(stat -c '%d:%i' "$compiler")
 "$root/catfood" workspace-idric install "$workspace" > "$tmp/second"
 cmp "$tmp/receipt" "$tmp/second"
 [ "$(stat -c '%d:%i' "$compiler")" = "$identity" ]
-# Typecheck a real source in a distinct consumer directory without modifying installed material.
-mkdir "$tmp/consumer"
-printf '%s\n' 'module Main' 'answer : Nat' 'answer = 6 * 7' 'main : IO ()' 'main = printLn answer' > "$tmp/consumer/Main.idr"
-(cd "$tmp/consumer" && "$compiler" --check Main.idr)
+# Compile and launch consumer-owned code under the exact pinned Chez runtime.
+consumer="$tmp/consumer space"
+mkdir "$consumer"
+cat > "$consumer/Main.idr" <<'EOF'
+module Main
+import System
+main : IO ()
+main = do
+  args <- getArgs
+  case args of
+    [_, "with space", ""] => printLn (6 * 7)
+    _ => exitFailure
+EOF
+(cd "$consumer" && "$compiler" -o answer Main.idr)
+result=$("$root/catfood" workspace-idric run "$workspace" "$consumer/build/exec/answer" 'with space' '')
+[ "$result" = 42 ]
+if "$root/catfood" workspace-idric run "$workspace" "$consumer/build/exec/answer"; then
+    echo 'consumer failure was masked' >&2; exit 1
+fi
+reject 'expected a compiled Idriç Chez executable' "$root/catfood" workspace-idric run "$workspace" "$consumer/Main.idr"
 "$root/catfood" workspace-idric doctor "$workspace" | cmp "$tmp/receipt" -
+mv "$workspace" "$tmp/relocated work space"
+mv "$consumer" "$tmp/relocated consumer"
+workspace="$tmp/relocated work space"
+compiler=$("$root/catfood" workspace-idric doctor "$workspace" | cut -f3)
+package=$(dirname "$(dirname "$compiler")")
+result=$("$root/catfood" workspace-idric run "$workspace" "$tmp/relocated consumer/build/exec/answer" 'with space' '')
+[ "$result" = 42 ]
+[ "$(stat -c '%d:%i' "$compiler")" = "$identity" ]
 printf 'unexpected data' > "$package/unowned"
 reject 'installed layout mismatch' "$root/catfood" workspace-idric install "$workspace" "$archive"
 [ "$(cat "$package/unowned")" = 'unexpected data' ]; rm "$package/unowned"
 printf '\n# corrupt bytes\n' >> "$compiler"
 reject 'installed payload mismatch' "$root/catfood" workspace-idric doctor "$workspace"
-printf '%s\n' 'Workspace Idriç and Chez provisioning, reuse and refusal cases passed'
+reject 'installed payload mismatch' "$root/catfood" workspace-idric run "$workspace" "$tmp/relocated consumer/build/exec/answer"
+printf '%s\n' 'Workspace Idriç and Chez provisioning, execution, relocation, reuse and refusal cases passed'

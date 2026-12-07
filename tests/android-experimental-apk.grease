@@ -1,0 +1,66 @@
+# Exercise the real SDK APK parser and signature verifier using a disposable key.
+set -eu -o pipefail
+var root = $(pwd)
+var scratch = $(mktemp -d)
+trap --add EXIT { rm -rf -- "$scratch" }
+var policy = "$scratch/android-signing"
+mkdir -p "$policy" "$scratch/app/lib/arm64-v8a"
+cp "$root/android/check-experimental-apk.grease" "$policy/"
+var sdk = ENV.AICI_ANDROID_BUILD_TOOLS
+var jar = ENV.CATFOOD_TEST_ANDROID_JAR
+var package = 'org.example.candidate'
+var marker = "$scratch/app/lib/arm64-v8a/libfixture.so"
+# Section inspection and ELF machine checks only. This fixture never executes.
+objcopy --strip-all /bin/true "$marker"
+printf '\267\000' | dd of="$marker" bs=1 seek=18 conv=notrunc status=none
+printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="7"><application android:hasCode="false"/></manifest>\n' "$package" > "$scratch/app/AndroidManifest.xml"
+"$sdk/aapt2" link -I "$jar" --manifest "$scratch/app/AndroidManifest.xml" --min-sdk-version 23 -o "$scratch/unsigned.apk"
+cd "$scratch/app" { zip -q "$scratch/unsigned.apk" lib/arm64-v8a/libfixture.so }
+keytool -genkeypair -noprompt -keyalg RSA -validity 2 -alias test -storetype PKCS12 \
+    -keystore "$scratch/fixture.p12" -storepass fixture-password -dname 'CN=fixture only'
+"$sdk/apksigner" sign --ks "$scratch/fixture.p12" --ks-pass pass:fixture-password --out "$scratch/signed.apk" "$scratch/unsigned.apk"
+var cert = $("$sdk/apksigner" verify --verbose --print-certs "$scratch/signed.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+
+# This fixture verifier accepts exactly the pinned registry, package, explicitly
+# requested test lane and certificate. The live RC2 record uses the ICK binary.
+cat > "$scratch/fixture-verifier" <<'CHECK'
+#!/bin/sh
+set -eu
+test "$1" = verify
+test "$3" = org.example.candidate
+test "$4" = test
+test "$(cat "$2")" = "$(printf '%s\t%s\t%s' "$3" "$4" "$5")"
+CHECK
+chmod 0700 "$scratch/fixture-verifier"
+setglobal ENV.AICI_ANDROID_SIGNING_VERIFIER = "$scratch/fixture-verifier"
+setglobal ENV.AICI_SIGNING_LANE = 'release'
+printf '%s\ttest\t%s\n' "$package" "$cert" > "$policy/identities.tsv"
+proc inspect(file, pkg, abi, signer) {
+    grease "$policy/check-experimental-apk.grease" "$file" "$pkg" "$abi" c67 "$signer"
+}
+proc reject(file, pkg, abi, signer) {
+    try { inspect "$file" "$pkg" "$abi" "$signer" > "$scratch/out" 2> "$scratch/err" }
+    test "$[_error.code]" -ne 0
+    test ! -s "$scratch/out"
+}
+inspect "$scratch/signed.apk" "$package" arm64-v8a "$cert" > "$scratch/out"
+grep -Fx "$(printf 'signing_lane\ttest')" "$scratch/out"
+grep -Fx "$(printf 'version_code\t7')" "$scratch/out"
+grep -Fx "$(printf 'schema\tcatfood-android-experimental-delivery-v1')" "$scratch/out"
+PYTHONPATH='' ithon "$root/android/check-apk-native.pi" "$scratch/signed.apk" arm64-v8a > "$scratch/native"
+printf 'not an APK\n' > "$scratch/pretend.apk"
+reject "$scratch/pretend.apk" "$package" arm64-v8a "$cert"
+reject "$scratch/unsigned.apk" "$package" arm64-v8a "$cert"
+reject "$scratch/signed.apk" org.example.other arm64-v8a "$cert"
+reject "$scratch/signed.apk" "$package" armeabi-v7a "$cert"
+reject "$scratch/signed.apk" "$package" arm64-v8a 9999999999999999999999999999999999999999999999999999999999999999
+printf '%s\trelease\t%s\n' "$package" "$cert" > "$policy/identities.tsv"
+reject "$scratch/signed.apk" "$package" arm64-v8a "$cert"
+
+# An APK can claim an Android ABI in its ZIP path and carry a foreign ELF.
+cp /bin/true "$marker"
+cd "$scratch/app" { zip -q "$scratch/wrong-machine.apk" lib/arm64-v8a/libfixture.so }
+try { PYTHONPATH='' ithon "$root/android/check-apk-native.pi" "$scratch/wrong-machine.apk" arm64-v8a > "$scratch/out" 2> "$scratch/err" }
+test "$[_error.code]" -ne 0
+grep -F 'native ELF architecture mismatch' "$scratch/err"
+printf 'PASS experimental APK signature, lane, package, ABI and plaintext refusal\n'

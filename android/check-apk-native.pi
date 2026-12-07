@@ -9,13 +9,18 @@ import tempfile
 import zipfile
 from builtins import OSError, RuntimeError, SystemExit, dict, repr
 
-def inspect_sections(snapshot ∈ object, member ∈ str) → None:
+def inspect_sections(snapshot ∈ object, member ∈ str, abi ∈ str) → None:
     report ∈ object ← subprocess.run(["readelf", "--wide", "--file-header", "--section-headers", str(snapshot)],
         capture_output=True, text=True, errors="replace", env=dict(os.environ, LC_ALL="C"))
     status ∈ int ← report.returncode
     if status != 0 or bool(report.stderr):
         raise RuntimeError("cannot inspect native member " + member)
     text ∈ str ← report.stdout
+    if abi:
+        elf_class ∈ str ← "ELF32" if abi == "armeabi-v7a" else "ELF64"
+        machine ∈ str ← "ARM" if abi == "armeabi-v7a" else "AArch64"
+        if not re.search(r"^  Class:\s+" + elf_class + r"\s*$", text, re.MULTILINE) or not re.search(r"^  Machine:\s+" + machine + r"\s*$", text, re.MULTILINE):
+            raise RuntimeError("native ELF architecture mismatch in " + member)
     header ∈ object ← re.search(r"^  Number of section headers:\s+(\d+)(?: \((\d+)\))?\s*$", text, re.MULTILINE)
     if not header:
         raise RuntimeError("missing ELF section count for " + member)
@@ -36,7 +41,7 @@ def inspect_sections(snapshot ∈ object, member ∈ str) → None:
     if observed != expected or (expected == 0 and no_sections == -1):
         raise RuntimeError("incomplete ELF section report for " + member)
 
-def inspect_apk(apk ∈ str) → int:
+def inspect_apk(apk ∈ str, abi ∈ str) → int:
     count ∈ int ← 0
     payload_bytes ∈ int ← 0
     with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(apk) as archive:
@@ -46,16 +51,19 @@ def inspect_apk(apk ∈ str) → int:
             display_name ∈ str ← repr(member.filename)
             if member.is_dir():
                 continue
+            native_library ∈ bool ← member.filename.startswith("lib/") and member.filename.endswith(".so")
+            if native_library and abi and not member.filename.startswith("lib/" + abi + "/"):
+                raise RuntimeError("native ABI layout mismatch in " + display_name)
             with archive.open(member) as source:
                 prefix ∈ bytes ← source.read(4)
                 if prefix != b"\x7fELF":
-                    if member.filename.startswith("lib/") and member.filename.endswith(".so"):
+                    if native_library:
                         raise RuntimeError("invalid native library " + display_name)
                     continue
                 with snapshot.open("wb") as output:
                     output.write(prefix)
                     shutil.copyfileobj(source, output)
-            inspect_sections(snapshot, display_name)
+            inspect_sections(snapshot, display_name, abi if native_library else "")
             count ← count + 1
             member_size ∈ int ← member.file_size
             payload_bytes ← payload_bytes + member_size
@@ -64,9 +72,12 @@ def inspect_apk(apk ∈ str) → int:
     return 0
 
 args ∈ list[str] ← sys.argv
-if len(args) != 2:
-    raise SystemExit("usage: ithon check-apk-native.pi APK")
+if len(args) != 2 and len(args) != 3:
+    raise SystemExit("usage: ithon check-apk-native.pi APK [armeabi-v7a|arm64-v8a]")
+abi ∈ str ← args[2] if len(args) == 3 else ""
+if abi and abi != "armeabi-v7a" and abi != "arm64-v8a":
+    raise SystemExit("unsupported Android ABI")
 try:
-    raise SystemExit(inspect_apk(args[1]))
+    raise SystemExit(inspect_apk(args[1], abi))
 except (RuntimeError, OSError, zipfile.BadZipFile) as error:
     raise SystemExit(str(error))

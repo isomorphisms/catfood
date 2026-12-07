@@ -8,7 +8,23 @@ on:
       validation_job:
         required: true
         type: string
+      artifact_prefix:
+        description: Required artifact name prefix
+        required: false
+        type: string
+      artifact_uses_run_id:
+        description: Artifact prefix is followed by the original run ID instead of the checked head
+        required: false
+        type: boolean
+        default: false
+      require_current_run:
+        description: Execute when a downstream step consumes this run's output
+        required: false
+        type: boolean
+        default: false
     outputs:
+      policy:
+        value: ${{ jobs.scope.outputs.policy }}
       cancel_previous:
         value: ${{ jobs.scope.outputs.cancel_previous }}
       run:
@@ -16,8 +32,9 @@ on:
 jobs:
   scope:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 8
     outputs:
+      policy: ${{ toJSON(inputs) }}
       cancel_previous: ${{ steps.scope.outputs.cancel_previous }}
       run: ${{ steps.scope.outputs.run }}
     steps:
@@ -27,13 +44,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: scope
-        shell: sh
-        env:
-          PREVIOUS: ${{ github.event.before }}
-          COMPARE_PUSH: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
-          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          VALIDATION_JOB: ${{ inputs.validation_job }}
-          WORKFLOW_FILE: ${{ inputs.workflow_file }}
-          GH_TOKEN: ${{ github.token }}
-        run: sh ci/workbench-run.sh >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/workbench-decision
+        with:
+          policy: ${{ toJSON(inputs) }}

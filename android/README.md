@@ -64,6 +64,10 @@ the exact profile and approved-obligation bytes before command preparation.
   API 34, arm64-v8a with 32-bit compatibility, MT6765/Cortex-A53, PowerVR
   GE8320, 720x1600 at 60/90 Hz, and retained peripheral observations.
 
+## Build an application APK
+
+On the workbench, follow the [registered Flexible Pipes producer instructions](../docs/android-companion-builds.md#run-the-registered-apk-producer-on-a-build-host) to build the paired A1 and C67 APKs for a registered application.
+
 ## Installable APK acquisition
 
 On a workbench, use `catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET
@@ -97,6 +101,16 @@ it reports `STALE_SOURCE`. An indexed asset that fails retrieval reports
 `PUBLISHED_BUT_UNRETRIEVABLE`. The build catalog never supplies a download
 or confers producer acceptance. A file from an earlier
 call has no bearing on the result of a later request.
+
+For a human-requested beta, append the literal `experimental` to the same
+command. This selects the separately reviewed `apk-experimental.tsv` catalog
+and requires the stable AICI test signer. The receipt identifies the build and
+publication runs, package and version, exact device ABI, signer, byte count and
+APK digest. Full AICI acceptance and physical execution retain independent
+status fields. For Young Tableaux RC2 use the actual build source
+`d218064ed9615903c1af9e734d3a159771d93961` with `phone` or `c67`.
+The publisher tagged a later merge commit. See the
+[paired host verification record](qualification/young-tableaux-rc2-host-retrieval.tsv).
 
 ## Evidence boundaries
 

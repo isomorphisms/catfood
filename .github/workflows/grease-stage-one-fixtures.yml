@@ -11,12 +11,18 @@ on:
       - repository-aliases.tsv
       - tests/repository-identities.sh
       - catfood
+      - workspace/github-maintenance.sh
+      - workspace/kitchen-transfer.sha256
+      - tests/github-maintenance.sh
       - android/check-apk-native.pi
       - android/acquire-apk.grease
+      - android/apk-experimental.tsv
+      - android/check-experimental-apk.grease
       - android/apk-builds.tsv
       - android/installed-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
+      - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
       - .github/workflows/grease-stage-one-fixtures.yml
@@ -29,12 +35,18 @@ on:
       - repository-aliases.tsv
       - tests/repository-identities.sh
       - catfood
+      - workspace/github-maintenance.sh
+      - workspace/kitchen-transfer.sha256
+      - tests/github-maintenance.sh
       - android/check-apk-native.pi
       - android/acquire-apk.grease
+      - android/apk-experimental.tsv
+      - android/check-experimental-apk.grease
       - android/apk-builds.tsv
       - android/installed-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
+      - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
       - .github/workflows/grease-stage-one-fixtures.yml
@@ -42,12 +54,24 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: grease-stage-one-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: grease-stage-one-fixtures.yml
+      validation_job: transferred-checkouts
   transferred-checkouts:
+    needs: scope
+    permissions:
+      actions: read
+      contents: read
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: grease-stage-one-fixtures-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
     # The inherited Grease bootstrap still builds its vendored Python 2.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -58,12 +82,19 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Persist runtime paths for the later invocations
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           printf 'CATFOOD_ROOT=%s/grease-stage-one\nCATFOOD_TEST_STAGE_ONE=%s/grease-stage-one/.build/grease/bin/grease\n' \
             "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Acquire the maintained Grease bootstrap boundary
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           mkdir -p "$CATFOOD_ROOT"
@@ -72,16 +103,19 @@ jobs:
           git -C "$CATFOOD_ROOT/grease" rev-parse HEAD
           git -C "$CATFOOD_ROOT/grease/source" rev-parse HEAD
       - name: Build only the existing Grease stage-one recipe
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         # The other maintained checkouts are absent, so their existing
         # guarded builders return without substituting or building a fleet.
         run: sh build-tools.sh
       - name: Establish the maintained Grease runtime identity
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           observed=$("$CATFOOD_TEST_STAGE_ONE" -c 'false ∨ echo canonical-grease')
           test "$observed" = canonical-grease
       - name: Acquire the Cat Food Ithon host frontend
+        if: steps.admission.outputs.run == 'true'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: dilapidated-shed/ithon
@@ -89,12 +123,44 @@ jobs:
           path: .ithon
           persist-credentials: false
       - name: Exercise APK delivery selection and byte verification
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: |
           PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$GITHUB_WORKSPACE/.ithon:$PATH"
           export PATH
           "$CATFOOD_TEST_STAGE_ONE" tests/android-apk-acquisition.grease
           "$CATFOOD_TEST_STAGE_ONE" tests/android-installed-apk.grease
+          AICI_ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0" \
+            CATFOOD_TEST_ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar" \
+            "$CATFOOD_TEST_STAGE_ONE" tests/android-experimental-apk.grease
+      - name: Read the pinned Kitchen recipe revision
+        if: steps.admission.outputs.run == 'true'
+        id: kitchen
+        shell: sh
+        run: |
+          read -r marker repository revision task < workspace/kitchen-transfer.sha256
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+      - name: Acquire the reviewed Kitchen generator and templates
+        if: steps.admission.outputs.run == 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/kitchen
+          ref: ${{ steps.kitchen.outputs.revision }}
+          path: .kitchen
+          persist-credentials: false
+      - name: Exercise the local GitHub maintenance task without credentials
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: |
+          sh tests/github-maintenance.sh "$GITHUB_WORKSPACE/.kitchen" "$CATFOOD_TEST_STAGE_ONE"
+          fresh=$(mktemp -d)
+          env -i HOME="$fresh" TMPDIR="$RUNNER_TEMP" PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):/usr/bin:/bin" \
+            ./catfood github-maintenance install
       - name: Exercise positive transfers and hostile origins with Grease
+        if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/repository-identities.sh
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

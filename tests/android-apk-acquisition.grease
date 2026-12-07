@@ -15,7 +15,7 @@ mkdir -p "$catfood/android" "$aici/android-signing" "$work/bin" "$work/delivery"
 cp "$root/catfood" "$root/repository-aliases.tsv" "$catfood/"
 mkdir "$catfood/ci"
 cp "$root/ci/repositories.sh" "$catfood/ci/"
-cp "$root/android/apk-builds.tsv" "$root/android/check-apk-native.pi" "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
+cp "$root/android/apk-experimental.tsv" "$root/android/apk-builds.tsv" "$root/android/check-apk-native.pi" "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
 git -C "$aici" init -q
 git -C "$aici" remote add origin https://github.com/isomorphisms/ai-ci.git
 cat > "$aici/android-signing/check-delivery.grease" <<'VERIFIER'
@@ -61,7 +61,7 @@ var index = "$catfood/android/apk-delivery.tsv"
 head -n 1 "$root/android/apk-delivery.tsv" > "$index"
 
 commit_index() {
-    git -C "$catfood" add android/apk-delivery.tsv android/apk-builds.tsv android/application-targets.tsv android/check-apk-native.pi
+    git -C "$catfood" add android/apk-delivery.tsv android/apk-experimental.tsv android/apk-builds.tsv android/application-targets.tsv android/check-apk-native.pi
     git -C "$catfood" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
 }
 
@@ -137,6 +137,11 @@ sh "$catfood/catfood" acquire-android-apk "$repo" "$source" c67 "$aici" "$work/d
 var selected = $(awk -F '\t' '$1 == "apk_path" { print $2 }' "$work/result")
 test "$(sha256sum "$selected" | cut -d ' ' -f1)" = "$digest"
 grep -Fx "$(printf 'signing_lane\trelease')" "$work/result" >/dev/null
+# An experimental request must never select a release-only indexed row.
+try { sh "$catfood/catfood" acquire-android-apk "$repo" "$source" c67 "$aici" "$work/delivery" experimental > "$work/result-experimental" 2> "$work/error" }
+test "$[_error.code]" -ne 0
+test ! -s "$work/result-experimental"
+grep -Fx "$(printf 'status\tMISSING_DELIVERY')" "$work/error" >/dev/null
 
 grep -Fx "$(printf 'native_elf_members\t1')" "$work/result" >/dev/null
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/readelf"

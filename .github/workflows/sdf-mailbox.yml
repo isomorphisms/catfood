@@ -3,7 +3,25 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: sdf-mailbox.yml
+      validation_job: |-
+        host (3.9)
+        host (3.12)
   host:
+    needs: scope
+    permissions:
+      actions: read
+      contents: read
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: sdf-mailbox-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}-${{ matrix.python }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -11,13 +29,23 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
+          matrix_job: host (${{ matrix.python }})
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        if: steps.admission.outputs.run == 'true'
         with:
           python-version: ${{ matrix.python }}
       - name: Check pre-interpreter discovery and read-only spool preflight
+        if: steps.admission.outputs.run == 'true'
         run: sh tests/sdf-mailbox-preflight.sh
       - name: Check out the accepted mandatory Ithon host frontend
+        if: steps.admission.outputs.run == 'true'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: dilapidated-shed/ithon
@@ -25,4 +53,9 @@ jobs:
           path: .ithon
           persist-credentials: false
       - name: Execute all four checked SDF host fixture groups
+        if: steps.admission.outputs.run == 'true'
         run: ./.ithon/ithon tests/sdf_mailbox.pi
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"

@@ -29,33 +29,57 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: android-device-acceptance-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: android-device-acceptance-bundles.yml
+      validation_job: build
+      artifact_prefix: android-device-acceptance-
+      require_current_run: ${{ github.event_name == 'push' && github.ref == 'refs/heads/android/device-acceptance-bundles' }}
   build:
+    needs: scope
+    permissions:
+      actions: read
+      contents: read
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: android-device-acceptance-bundles-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out exact source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - id: admission
+        uses: ./.github/actions/workbench-decision
+        with:
+          after_queue: 'true'
+          policy: ${{ needs.scope.outputs.policy }}
       - name: Check bundle contracts
+        if: steps.admission.outputs.run == 'true'
         run: |
           sh tests/android-acceptance-bundles.sh
           sh tests/android-acceptance-bundles-v2.sh
 
       - name: Build and verify both corrected self-contained bundles
+        if: steps.admission.outputs.run == 'true'
         run: sh android/acceptance/build-bundles-v2.sh
 
       - name: Exercise the Gopeed installer shipped in each archive
+        if: steps.admission.outputs.run == 'true'
         run: sh tests/android-acceptance-bundles-v2.sh dist/device-acceptance
 
       - name: Retain exact bundles
+        if: steps.admission.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: android-device-acceptance-${{ github.event.pull_request.head.sha || github.sha }}
@@ -65,7 +89,10 @@ jobs:
             dist/device-acceptance/catfood-tablet-acceptance-*.tar.gz
             dist/device-acceptance/catfood-tablet-acceptance-*.tar.gz.sha256
           if-no-files-found: error
-
+      - name: Record direct validation
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: echo 'Completed direct validation for this source.' >> "$GITHUB_STEP_SUMMARY"
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/android/device-acceptance-bundles'
     needs: build

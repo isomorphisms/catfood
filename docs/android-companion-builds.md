@@ -36,3 +36,47 @@ Cat Food policy, required artifact-group ABI set (shared or split), finished APK
 label, signing, package, update identity, source provenance and output hashes.
 Physical A1, C67 and tablet evidence are independent. Existing code covers
 plan creation, not finished-APK qualification or publication.
+
+## Run the registered APK producer on a build host
+
+Use Flexible Pipes' named `android-native-apk` pipeline for a registered
+application. Cat Food supplies the target plan. The application supplies its
+registered build recipe. AICI governs ICK eligibility and evidenced NDK
+fallback and independently checks the finished APKs. Flexible Pipes runs the
+recipe and records the result of the build and companion gate.
+
+From the verified Flexible Pipes checkout, run:
+
+    python3 scripts/run-pipeline-legacy.py android-native-apk --runs-root "$FP_RUNS_DIR"
+
+Set `FP_RUNS_DIR` to the absolute directory for run receipts. Export these
+producer inputs before invoking the runner:
+
+| Inputs | Values |
+| --- | --- |
+| `FP_ANDROID_REPOSITORY`, `FP_ANDROID_APP_ROOT`, `FP_ANDROID_SOURCE_SHA` | Registered owner/repository, its verified checkout, and its full 40-character commit |
+| `FP_CATFOOD_CHECKOUT`, `FP_AICI_CHECKOUT`, `FP_ANDROID_NDK_CHECKOUT` | Pinned policy and packager checkouts accepted on their respective main branches |
+| `FP_ANDROID_ICK_OBJECT`, `FP_ANDROID_ICK_OBJECT_SHA256` | The source-built ICK AArch64 object and its SHA-256 |
+| `FP_ANDROID_OUTPUT_DIR` | A new absolute path for the paired APKs, target map and companion receipt |
+| `ANDROID_HOME`, `ANDROID_NDK_HOME` | Build-host SDK and NDK installations |
+
+The pinned [Flexible Pipes registry](https://github.com/isomorphisms/flexible-pipes/blob/543b18ae60d7da1c4cef5538e50b1f44a6842691/registry/android-native-applications.tsv)
+contains `isomorphismes/wegert` for paired A1 and C67 APKs. A producer for
+Pauli needs a reviewed registration in Flexible Pipes. With otherwise valid
+inputs, an unregistered application fails with `application not uniquely
+registered`. Use the [Flexible Pipes producer contract](https://github.com/isomorphisms/flexible-pipes/blob/543b18ae60d7da1c4cef5538e50b1f44a6842691/docs/android-native-apk.md)
+and its [runner](https://github.com/isomorphisms/flexible-pipes/blob/543b18ae60d7da1c4cef5538e50b1f44a6842691/scripts/run-pipeline-legacy.py)
+on the build host. The phone or tablet consumes verified artifacts.
+
+A [Wegert hosted run](https://github.com/isomorphismes/wegert/actions/runs/39350182597/job/118392861563)
+executed the registered pipeline at Flexible Pipes revision
+`e2bb726483368140c04e1dbff4031493f5aece23`. Its retained
+[stage receipt](https://github.com/isomorphismes/wegert/actions/runs/39350182597/artifacts/12234636047)
+records a passing companion gate for the test-signed pair. Release signing,
+publication and physical execution require separate receipts.
+
+The Pauli follow-up spans [Cat Food #123](https://github.com/isomorphisms/catfood/issues/123),
+[Flexible Pipes #44](https://github.com/isomorphisms/flexible-pipes/issues/44),
+and [AICI #225](https://github.com/isomorphisms/ai-ci/issues/225).
+[Kitchen #37](https://github.com/isomorphisms/kitchen/issues/37) owns the
+pasteable manual fallback.
