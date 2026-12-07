@@ -8,6 +8,7 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 usage() {
     cat <<'EOF'
 usage: ./catfood [--target]
+       ./catfood workspace-idric doctor|install ABSOLUTE_WORKSPACE [ARCHIVE]
        ./catfood help [tool]
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
@@ -416,6 +417,10 @@ register_checkout() {
 show_target=0
 case ${1:-} in
     '') ;;
+    workspace-idric)
+        shift
+        exec sh "$root/workspace/idric.sh" "$@"
+        ;;
     --target) show_target=1 ;;
     -h|--help) usage; exit 0 ;;
     help)

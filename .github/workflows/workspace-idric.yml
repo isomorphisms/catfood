@@ -1,0 +1,30 @@
+name: Workspace Idriç acquisition
+on:
+  pull_request:
+    paths:
+      - 'workspace/**'
+      - 'catfood'
+      - 'tests/workspace-idric.sh'
+      - '.github/workflows/workspace-idric.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  installed-consumer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Acquire retained material without building a compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api /repos/isomorphisms/catfood/actions/artifacts/14173913711/zip > "$RUNNER_TEMP/bundle.zip"
+          echo '96a22c113eee8296075ac940696b6890528c8f741c4cc7f64d2815343082b7e6  bundle.zip' | (cd "$RUNNER_TEMP" && sha256sum -c -)
+          unzip -p "$RUNNER_TEMP/bundle.zip" idric-linux-x86_64-94dfd99bd3e376507fedc8611053b7173b2519f0.tar.gz > "$RUNNER_TEMP/idric.tar.gz"
+      - name: Check installed compiler, reuse and refusal cases
+        run: sh tests/workspace-idric.sh "$RUNNER_TEMP/idric.tar.gz"

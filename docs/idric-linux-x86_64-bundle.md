@@ -24,3 +24,22 @@ An extracted bundle exposes `bin/idric`, `bin/idris2`, `bin/idric-env` and `bin/
 **Acceptance rule**: only a successful `fresh-host-intervals` CI job (and its exact run and archive identity) demonstrates a fresh-host Intervals consumer. The previous passing Intervals run `38058689603` restored an existing compiler cache; that is a different kind of evidence. An artifact upload alone, shell syntax check, or local test does not establish fresh-host compatibility.
 
 The November 15 IB Linux continuation found that the original 14-day artifact had expired. The renewed workflow retains candidates and fresh-host receipts for 90 days. Each renewed archive has its own run and digest; the older archive digest is historical and must not be reused for rebuilt bytes.
+
+## Non-root workspace consumer
+
+`./catfood workspace-idric doctor ABSOLUTE_WORKSPACE` checks the exact bundle
+for this task. `install` in place of `doctor` acquires the pinned candidate
+from GitHub Actions using authenticated `gh`. With an additional archive
+path, `install` checks the supplied `.tar.gz` without network access. The
+workspace directory must already exist. Success prints the absolute compiler
+path, exact source, producer run, artifact and archive digest. `bin/idric-env`
+next to the compiler supplies the matching Chez and boot libraries.
+
+The declared material in `workspace/idric-linux-x86_64.tsv` is the November
+15 renewal. Extraction and semantic checks run in a private directory in the
+workspace. An existing same-name package must pass the same checks, including
+file digests, entry types, link destinations, permissions, Chez arithmetic and
+compiler identity. An unavailable artifact, changed existing package, or failed
+probe stops the install. The ordinary Android and Grease paths do not request
+this task. An independent verifier and further task profiles are tracked in
+[Cat Food issue #151](https://github.com/isomorphisms/catfood/issues/151).
