@@ -1,0 +1,19 @@
+schema	catfood-host-receipt-v1
+job_id	catfood-6d940f323d30-github-x86_64
+repository	isomorphisms/catfood
+host_target	github-x86_64
+observed_os	Linux
+observed_release	Ubuntu-24.04
+observed_architecture	x86_64
+observed_abi	x86_64-linux-gnu
+observed_libc	glibc
+runtime_identity	github-hosted-runtime
+cpu_identity	AMD EPYC 9V45 96-Core Processor
+observed_account	runner
+observed_hostname	runnervmdxvd2
+storage_identity	/dev/root:/
+source_revision	6d940f323d3002bed057d67c64ed885c0a558012
+evidence_kind	runtime
+qualification_state	current
+observation_kind	live
+artifact_available_until	not-applicable

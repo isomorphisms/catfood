@@ -1,0 +1,12 @@
+{
+  "schema": "catfood-github-runtime-provenance-v1",
+  "run": 47888756622,
+  "job": 146872917075,
+  "head": "67686b205341d9e2e3e51b05279ad6432d1e1ceb",
+  "trigger": "6d940f323d3002bed057d67c64ed885c0a558012",
+  "receipt_artifact": 16094021715,
+  "receipt_zip_sha256": "24a71ab1f8fe7c5a85abb364047289c76b36cbc814bbe7d45dcdb3d72584ada0",
+  "provenance_artifact": 16094440996,
+  "provenance_zip_sha256": "5d93329e5c4d2e7cde94db92b2f1991e7291a98274ec8246ef557fadad07811c",
+  "note": "Original GitHub-hosted x86-64 runtime observation at the exact trigger. Later follower jobs retain their own evidence obligations."
+}
