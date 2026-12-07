@@ -11,6 +11,9 @@ usage: ./catfood [--target]
        ./catfood help [tool]
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
+       ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
+       ./catfood plan-android-build APPLICATION_CONTRACT phone|c67 SOURCE_SHA
+       ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY
        ./catfood inspect|record|compare|packages|report
 
 Feed the selected Cat Food target.
@@ -414,6 +417,10 @@ register_checkout() {
 
 show_target=0
 case ${1:-} in
+    ensure-grease)
+        [ "$#" -eq 1 ] || exit 2
+        exec sh "$root/android/ensure-grease.sh"
+        ;;
     '') ;;
     --target) show_target=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -435,6 +442,26 @@ case ${1:-} in
             exit 2
         fi
         register_checkout "$2" "$3" "$4"
+        exit $?
+        ;;
+    plan-android-build)
+        if [ "$#" -ne 4 ]; then
+            usage >&2
+            exit 2
+        fi
+        exec sh "$root/android/plan-build.sh" "$2" "$3" "$4"
+        ;;
+    acquire-android-apk)
+        if [ "$#" -ne 6 ]; then
+            usage >&2
+            exit 2
+        fi
+        exec grease "$root/android/acquire-apk.grease" "$root" "$2" "$3" "$4" "$5" "$6"
+        ;;
+    acquire)
+        [ "$#" -eq 5 ] || { usage >&2; exit 2; }
+        . "$root/ci/source-closure.sh"
+        source_closure_acquire "$2" "$3" "$4" "$5"
         exit $?
         ;;
     inspect|record|compare|packages|report)

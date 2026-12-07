@@ -20,6 +20,6 @@ last_attempt_commit	-
 blocker	-
 evidence	-
 depends_on	-
-reason	shared-portable
-superseded_by	catfood-e94bbf0e35ba-container-x86_64
+reason	follower-supersession
+superseded_by	catfood-99de59d5dd0d-container-x86_64
 follow_policy	exact

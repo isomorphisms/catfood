@@ -16,6 +16,14 @@ printf '%s\n' 'grease	reference	n/a	n/a	fixture' 'ish	runtime	package:ish-armeab
 awk -F '\t' 'NR == 1 || $1 ~ /^ish-/ {print}' "$root/android/packages.tsv" > "$CATFOOD_ANDROID_PACKAGES"
 test "$(awk -F '\t' '$1 ~ /^ish-/ {n++} END {print n+0}' "$CATFOOD_ANDROID_PACKAGES")" -eq 2
 
+# This isolated two-package projection exercises the install contract only.
+export CATFOOD_ANDROID_RESTRICTIONS="$tmp/restrictions.tsv"
+: > "$CATFOOD_ANDROID_RESTRICTIONS"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$tmp/fixture-obligations.tsv"
+sh "$root/android/obligations.sh" build "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS"
+CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS" | awk '{print $1}')
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+
 check_payload() {
     dir=$1
     abi=$2

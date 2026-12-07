@@ -48,6 +48,14 @@ only after every check. It preserves the install receipt, producer and
 emulator results. Kitchen retains the preparation requirements and hostile
 orchestration fixtures. Host fixtures cannot accept ARM behavior or a device.
 
+The current procedure requires a version 4 installation receipt and its
+independently supplied obligations. It authorizes and re-observes the install
+before and after running the probes. The separate Ish observation binds the
+archive, original install receipt, procedure and evidence digests. It records
+the observed scope and leaves independent acceptance authorization unverified.
+The orchestration fixture obtains its synthetic receipt from the installer.
+
+
 ## Full-inventory discovery and remaining work
 
 The [source snapshot](observations/runtime-artifacts-2026-10-07.json) accounts

@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-ab5cfeb7bff3-c67
+repository	isomorphisms/catfood
+branch	fix/doctor-probe-exit-status
+pr	170
+trigger_commit	ab5cfeb7bff377a0f12c506f4513624a1b21d382
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	c67
+follower_arch	aarch64
+required	yes
+action	follower target for Cat Food commit ab5cfeb7bff377a0f12c506f4513624a1b21d382 on c67; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	physical-device
+acceptance_action	./catfood && sh android/check.sh gaps c67
+state	pending
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	shared-portable
+superseded_by	-
+follow_policy	exact

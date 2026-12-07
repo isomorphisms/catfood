@@ -27,7 +27,7 @@ var own_dir = $(dirname -- "$0")
 var root = $(cd -- "$own_dir/../.." && pwd)
 # Invoke the existing stage-zero identity oracle through its command boundary.
 # Grease intentionally does not parse the inherited POSIX helper implementation.
-for override in CATFOOD_GETPROP CATFOOD_DEVICE_ID CATFOOD_DEVICE_ABI CATFOOD_TOOLS CATFOOD_ANDROID_PACKAGES CATFOOD_ANDROID_DELIVERY {
+for override in CATFOOD_GETPROP CATFOOD_DEVICE_ID CATFOOD_DEVICE_ABI CATFOOD_TOOLS CATFOOD_ANDROID_PACKAGES CATFOOD_ANDROID_DELIVERY CATFOOD_ANDROID_RESTRICTIONS CATFOOD_ANDROID_TARGETS CATFOOD_ANDROID_CONVERSATIONS CATFOOD_ANDROID_LABELS CATFOOD_APP_PROCESS {
     var observed = $(printenv $override || true)
     test -z "$observed" || fail "physical acceptance refuses synthetic/manifest override $override"
 }
@@ -41,7 +41,10 @@ var sdk = $(/system/bin/getprop ro.build.version.sdk)
 test "$sdk" -ge 28 || fail 'Ish package requires Android API 28 or later'
 var package = "ish-$abi"
 var install_receipt = "$workspace/receipts/$target-$package.tsv"
-sh "$root/android/check.sh" receipt $install_receipt $target $device_id > /dev/null
+var schema = $(awk -F r'\t' '$1 == "schema" {print $2}' $install_receipt)
+test "$schema" = catfood-android-evidence-v4 || fail 'install Ish with the current approved obligations'
+CATFOOD_ROOT=$workspace sh "$root/android/check.sh" authorize $install_receipt $target $device_id installation > /dev/null
+var install_sha = $(sha256sum $install_receipt | cut -d ' ' -f 1)
 var package_dir = $(awk -F r'\t' '$1 == "installation_evidence" {print $2}' $install_receipt)
 test -d "$package_dir" || fail 'installed package directory is missing'
 var archive_sha = $(awk -F r'\t' '$1 == "sha256" {print $2}' $install_receipt)
@@ -128,14 +131,20 @@ var hashes = $(mktemp "$workspace/receipts/.ish-hashes.XXXXXX")
 find $evidence -type f -exec sha256sum '{}' '+' > $hashes
 mv $hashes "$evidence/SHA256SUMS"
 var physical_receipt = "$evidence/$target-ish-physical.tsv"
-awk -F r'\t' -v r'OFS=\t' -v evidence="$evidence" '
-    $1 == "launch_result" || $1 == "runtime_result" || $1 == "physical_device_result" {$2="PASS"}
-    $1 == "launch_evidence" {$2=evidence "/literal.log"}
-    $1 == "runtime_evidence" {$2=evidence "/SHA256SUMS"}
-    $1 == "physical_device_evidence" {$2=evidence "/device.tsv"}
-    {print}
-' $install_receipt > "$physical_receipt.tmp"
-sh "$root/android/check.sh" receipt "$physical_receipt.tmp" $target $device_id > /dev/null
+# Re-observe the installation and firmware after the probes, then bind the
+# observation to the unchanged install receipt. A runtime observation is a
+# separate record from a stage-zero installation receipt.
+CATFOOD_ROOT=$workspace sh "$root/android/check.sh" authorize $install_receipt $target $device_id installation > /dev/null
+var checked_install_sha = $(sha256sum $install_receipt | cut -d ' ' -f 1)
+test "$checked_install_sha" = "$install_sha" || fail 'installation receipt changed during Ish execution'
+{
+    printf r'schema\tcatfood-ish-runtime-observation-v1\n'
+    printf r'target\t%s\ndevice_id\t%s\nabi\t%s\npackage\t%s\n' $target $device_id $abi $package
+    printf r'scope\t%s\n' "$(awk -F r'\t' '$1 == "evidence_scope" {print $2}' $install_receipt)"
+    printf r'install_receipt_sha256\t%s\narchive_sha256\t%s\n' $install_sha $archive_sha
+    printf r'procedure_sha256\t%s\nevidence_sha256\t%s\n' "$(sha256sum "$0" | cut -d ' ' -f 1)" "$(sha256sum "$evidence/SHA256SUMS" | cut -d ' ' -f 1)"
+    printf r'launch_result\tPASS\nruntime_result\tPASS\nacceptance_authorization\tNOT_VERIFIED\n'
+} > "$physical_receipt.tmp"
 mv "$physical_receipt.tmp" $physical_receipt
 section 'Receipt'
 cat $physical_receipt
