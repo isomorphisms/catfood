@@ -17,7 +17,9 @@ android/ensure-transfer-support.sh	stage-zero	sh	Acquire explicitly declared com
 android/verify-grease-package.sh	stage-zero	sh	Verify pinned native payload before installation or execution
 android/record-c67-runtime.sh	stage-zero	sh	Records the exact delivered runtime probe
 android/acquire-apk.grease	grease	grease	Checks downloaded APK bytes on a release delivery workbench
+android/installed-apk.grease	grease	grease	Reads and hashes the current Android user's installed base APK
 tests/android-apk-acquisition.grease	test	grease	Exercises reviewed index selection and handoff of the exact downloaded APK
+tests/android-installed-apk.grease	test	grease	Exercises installed APK lookup and C67 shell fallback
 tests/c67-delivery.sh	test	sh	Stage-zero shared-artifact and device-bound receipt probes
 tests/android-properties.sh	test	sh	Synthetic Android properties for bootstrap tests only
 tests/target-mutations.sh	test	sh	Known-bad classification and receipt mutants
@@ -45,6 +47,8 @@ tests/ib-handoff.sh	test	sh	Pre-Grease checkout registration, lookup, and bounde
 device-state.sh	stage-zero	sh	Inventory is available before Grease delivery
 android/preserve-shizuku.sh	stage-zero	sh	Preserves exports before Android runtime mutation
 tests/device-state.sh	test	sh	Stage-zero inventory regression fixtures
+sdf/preflight.sh	stage-zero	sh	Discovers a supported interpreter before any mailbox tool or Grease runtime is available
+tests/sdf-mailbox-preflight.sh	test	sh	Exercises missing and qualifying interpreters with isolated paths and a synthetic spool
 tests/shizuku-state.sh	test	sh	Stage-zero snapshot corruption and precedence fixtures
 android/acceptance/reddit-installed.sh	test	sh	Inherited installed-runtime acceptance procedure pending Kitchen migration
 tests/android-reddit-artifact.sh	test	sh	Published-artifact verifier inherited from retired generation
@@ -60,3 +64,4 @@ ci/workbench-run.sh	stage-zero	sh	Classifies workbench CI before runtime provisi
 tests/workbench-scheduling.sh	test	sh	Offline source-state and Actions evidence fixtures
 workspace/idric.sh	stage-zero	sh	Provisions pinned Chez and Idriç before either interpreter is available
 tests/workspace-idric.sh	test	sh	Executes fresh workspace installation, reuse and refusal cases before other tools exist
+tests/optional-csvkit.sh	test	sh	Stage-zero Android csvkit opt-in and Python 3 requirement fixtures

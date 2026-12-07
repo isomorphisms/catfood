@@ -57,6 +57,10 @@ fi
 # before package managers, compiler bootstraps, repository feeds, and host builds.
 case $target in
     phone|c67|tablet)
+        case ${CATFOOD_INSTALL_CSVKIT-0} in
+            0|1) ;;
+            *) printf '%s\n' 'CATFOOD_INSTALL_CSVKIT must be 0 or 1' >&2; exit 2 ;;
+        esac
         CATFOOD_ROOT=$workspace sh "$root/android/preserve-shizuku.sh" save
         if [ -n "${CATFOOD_CONFIG_DIR:-}" ]; then
             CATFOOD_CONFIG_DIR=$CATFOOD_CONFIG_DIR sh "$root/import-config.sh"
@@ -71,7 +75,9 @@ case $target in
             CATFOOD_ROOT=$workspace CATFOOD_TARGET=$target \
                 sh "$root/android/install-crawlspace-bootstrap.sh"
             CATFOOD_ROOT=$workspace sh "$root/android/install-local-clients.sh"
-            CATFOOD_ROOT=$workspace sh "$root/android/install-csvkit.sh"
+            if [ "${CATFOOD_INSTALL_CSVKIT-0}" = 1 ]; then
+                CATFOOD_ROOT=$workspace sh "$root/android/install-csvkit.sh"
+            fi
         fi
         if [ "$target" = c67 ]; then
             CATFOOD_ROOT=$workspace sh "$root/android/record-c67-runtime.sh"

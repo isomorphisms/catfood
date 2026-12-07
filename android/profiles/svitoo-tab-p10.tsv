@@ -1,0 +1,11 @@
+# catfood-android-profile-v2
+# field<TAB>value<TAB>scope<TAB>state<TAB>material<TAB>source_path<TAB>source_sha256<TAB>note
+application_gl_context	UNKNOWN	application-context	unknown	if-required	-	-	no application-context observation retained
+device_class	tablet	model	known	always	TARGETS.md	8a0eac2b26796abf2bba71970cec0581171a422fdfa490d17dfd4ab98babd013	tablet form factor
+firmware_fingerprint	UNKNOWN	firmware	unknown	if-required	-	-	current firmware is not retained in the model profile
+gpu_renderer	Mali-G57	model	known	always	AGENTS.md	2530cdf5133b69080d1a7c3fc04b16b11d20adb85705ba0aea3620e110cf6422	stable retained model fact
+model_name	TAB_P10	model	known	always	TARGETS.md	8a0eac2b26796abf2bba71970cec0581171a422fdfa490d17dfd4ab98babd013	model name in the maintained target table
+primary_abi	arm64-v8a	model	known	always	TARGETS.md	8a0eac2b26796abf2bba71970cec0581171a422fdfa490d17dfd4ab98babd013	primary Android userspace lane
+shizuku_readiness	UNKNOWN	session	unknown	if-required	-	-	no current tablet service observation retained
+soc	Allwinner A333	model	known	always	followers/targets.tsv	1b983173aa9d052909fc7ec9fd57e22df68cdaaf91870ea644a05cb94c9b446a	retained tablet platform fact
+target	tablet	model	known	always	TARGETS.md	8a0eac2b26796abf2bba71970cec0581171a422fdfa490d17dfd4ab98babd013	Cat Food target selector

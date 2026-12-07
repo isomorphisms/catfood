@@ -8,9 +8,14 @@ site_packages=$package_dir/site-packages
 bin=$workspace/bin
 marker="# catfood csvkit wrapper"
 
+python3_with_pip() {
+    command -v python >/dev/null 2>&1 &&
+        python -c 'import sys; sys.exit(sys.version_info[0] != 3)' &&
+        python -m pip --version >/dev/null 2>&1
+}
+
 install_python_runtime() {
-    if command -v python >/dev/null 2>&1 &&
-       python -m pip --version >/dev/null 2>&1; then
+    if python3_with_pip; then
         return 0
     fi
 
@@ -26,9 +31,8 @@ install_python_runtime() {
         return 127
     fi
 
-    command -v python >/dev/null 2>&1 &&
-        python -m pip --version >/dev/null 2>&1 || {
-        printf '%s\n' 'Cat Food csvkit could not establish Python + pip' >&2
+    python3_with_pip || {
+        printf '%s\n' 'Cat Food csvkit requires an active Python 3 with pip' >&2
         return 127
     }
 }

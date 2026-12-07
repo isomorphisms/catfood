@@ -1,6 +1,6 @@
 # csvkit
 
-Cat Food installs csvkit 2.2.0 as a Termux runtime helper on the Android phone and tablet.
+To install the optional csvkit 2.2.0 helper on an A1, C67 or TAB_P10, use `CATFOOD_INSTALL_CSVKIT=1 ./catfood` during full device provisioning. The default skips the helper and leaves an existing installation in place.
 
 It keeps the Python modules under `~/opt/packages/csvkit/2.2.0/site-packages` and exposes the upstream commands under `~/opt/bin`:
 
