@@ -3,7 +3,7 @@
 # Execute from a Cat Food control checkout; never build ICU on the device.
 set -eu
 
-root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 . "$root/android/target.sh"
 [ "${CATFOOD_TARGET:-c67}" = c67 ] || {
     printf '%s\n' 'ICU C67 acceptance requires CATFOOD_TARGET=c67' >&2
@@ -30,6 +30,11 @@ printf 'target\tc67\nmodel\t%s\nproduct\t%s\nabi\t%s\nsdk\t%s\n' \
     "$(catfood_android_getprop ro.product.device)" \
     "$(catfood_android_getprop ro.product.cpu.abi)" \
     "$(catfood_android_getprop ro.build.version.sdk)" > "$evidence/device.tsv"
+scope=physical-observation
+if [ ! -x /system/bin/getprop ] || [ -n "${CATFOOD_GETPROP:-}${CATFOOD_APP_PROCESS:-}${CATFOOD_DEVICE_ID:-}${CATFOOD_DEVICE_ABI:-}" ]; then
+    scope=synthetic
+fi
+printf 'scope\t%s\n' "$scope" >> "$evidence/device.tsv"
 pass device_identity "$evidence/device.tsv"
 [ "$(catfood_android_getprop ro.build.version.sdk)" = 34 ] || {
     blocked android_api 'Expected Android API 34 on the MIRO C67'
@@ -62,6 +67,14 @@ row=$(awk -F '\t' -v p="$package" '$1 == p && $2 == "arm64-v8a" && $3 == "arm64-
     exit 3
 }
 
+# A fixture may inspect an inventory gap, but installation and execution
+# require the observed device, the production manifest and the Android executor.
+if [ "$scope" != physical-observation ] || [ ! -x /system/bin/app_process ] ||
+    [ -n "${CATFOOD_ANDROID_DELIVERY:-}${CATFOOD_ANDROID_PACKAGES:-}${CATFOOD_ANDROID_RESTRICTIONS:-}${CATFOOD_TOOLS:-}" ]; then
+    blocked physical_execution 'ICU execution requires Android system properties and the installed C67 runtime'
+    exit 3
+fi
+
 # Cat Food owns verification, staged installation and ~/opt/bin/icu.
 if ! CATFOOD_TARGET=c67 CATFOOD_ROOT="$workspace" CATFOOD_ANDROID_ONLY="$package" \
     sh "$root/android/install.sh" > "$evidence/install.log" 2>&1; then
@@ -71,7 +84,10 @@ if ! CATFOOD_TARGET=c67 CATFOOD_ROOT="$workspace" CATFOOD_ANDROID_ONLY="$package
 fi
 receipt="$workspace/receipts/c67-$package.tsv"
 device_id=$(catfood_android_device_id)
-if ! sh "$root/android/check.sh" receipt "$receipt" c67 "$device_id" > "$evidence/receipt.log" 2>&1; then
+if ! awk -F '\t' '$1=="schema" && $2=="catfood-android-evidence-v4" {s++}
+    $1=="evidence_scope" && $2=="physical-observation" {p++}
+    END {exit !(s==1 && p==1)}' "$receipt" ||
+    ! CATFOOD_ROOT="$workspace" sh "$root/android/check.sh" authorize "$receipt" c67 "$device_id" installation > "$evidence/receipt.log" 2>&1; then
     fail installation_receipt "$evidence/receipt.log"
     exit 4
 fi
@@ -80,6 +96,8 @@ fi
     exit 4
 }
 pass installation "$receipt"
+install_sha=$(sha256sum "$receipt" | awk '{print $1}')
+printf 'device_id\t%s\ninstall_receipt_sha256\t%s\n' "$device_id" "$install_sha" >> "$evidence/device.tsv"
 
 icu="$workspace/bin/icu"
 # ICU DNS does not yet impose its own deadline. Refuse unbounded live tests.
@@ -208,6 +226,12 @@ else
     record local_fixture NOT_RUN 'python3 unavailable; no test dependency installed'
     incomplete=1
     printf '%s\n' 'Local fixture NOT_RUN (python3 is not installed).'
+fi
+
+if [ "$(sha256sum "$receipt" | awk '{print $1}')" != "$install_sha" ] ||
+    ! CATFOOD_ROOT="$workspace" sh "$root/android/check.sh" authorize "$receipt" c67 "$device_id" installation >> "$evidence/receipt.log" 2>&1; then
+    fail installation_receipt 'installation or device facts changed during execution'
+    exit 4
 fi
 
 printf '\nICU C67 results: %s\n' "$summary"

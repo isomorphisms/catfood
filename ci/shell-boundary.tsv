@@ -2,6 +2,8 @@ path	layer	runner	reason
 catfood	stage-zero	sh	Fresh hosts and Android runtime targets have no Grease yet
 bootstrap.sh	stage-zero	sh	Fetches Grease before Grease can run on source workbenches
 ci/repositories.sh	stage-zero	sh	Shared repository identity checks before Grease is available
+ci/source-closure.sh	stage-zero	sh	Exact source acquisition before compilers or Grease can be assumed
+tests/source-closure.sh	test	sh	Real Git stage-zero immutable acquisition and rejecting controls
 tests/repository-identities.sh	test	sh	Offline stage-zero checkout identity and update fixtures
 check-manifest.sh	stage-zero	sh	Validates the workbench feed before workspace mutation
 provision.sh	stage-zero	sh	Dispatches runtime-only Android delivery before host provisioning
@@ -13,6 +15,8 @@ android/ensure-grease.sh	stage-zero	sh	Establish verified native Grease before a
 android/ensure-transfer-support.sh	stage-zero	sh	Acquire explicitly declared commodity Termux runtimes before Grease
 android/verify-grease-package.sh	stage-zero	sh	Verify pinned native payload before installation or execution
 android/record-c67-runtime.sh	stage-zero	sh	Records the exact delivered runtime probe
+android/acquire-apk.grease	grease	grease	Checks downloaded APK bytes on a release delivery workbench
+tests/android-apk-acquisition.grease	test	grease	Exercises reviewed index selection and handoff of the exact downloaded APK
 tests/c67-delivery.sh	test	sh	Stage-zero shared-artifact and device-bound receipt probes
 tests/android-properties.sh	test	sh	Synthetic Android properties for bootstrap tests only
 tests/target-mutations.sh	test	sh	Known-bad classification and receipt mutants
@@ -42,3 +46,5 @@ tests/device-state.sh	test	sh	Stage-zero inventory regression fixtures
 tests/shizuku-state.sh	test	sh	Stage-zero snapshot corruption and precedence fixtures
 android/acceptance/reddit-installed.sh	test	sh	Inherited installed-runtime acceptance procedure pending Kitchen migration
 tests/android-reddit-artifact.sh	test	sh	Published-artifact verifier inherited from retired generation
+followers/manage.sh	stage-zero	sh	Follower receipt admission and reconciliation precede Grease workbench provisioning
+tests/followers.sh	test	sh	Offline pre-provisioning follower and host-cell refusal fixtures

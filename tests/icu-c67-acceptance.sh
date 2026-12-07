@@ -60,3 +60,10 @@ printf 'icu\truntime\tgap:android-package-missing\tpackage:icu-c67\tstable-runti
 expect_exit 3 env CATFOOD_ROOT="$tmp/workspace" HOME="$tmp/home" sh "$tmp/repo/android/acceptance/icu-c67.sh"
 grep -Fq 'missing ARM64 dex-jni' "$tmp/output"
 printf 'PASS declared ICU without arm64 DEX/JNI row refused\n'
+
+# A plausible candidate row on a simulated phone must stop before installation.
+printf 'icu-c67\tarm64-v8a\tarm64-v8a\tdex-jni\t-\t-\t-\t-\t-\ticu\n' > "$tmp/repo/android/packages.tsv"
+expect_exit 3 env CATFOOD_GETPROP="$tmp/bin/getprop" CATFOOD_ROOT="$tmp/workspace" HOME="$tmp/home" sh "$tmp/repo/android/acceptance/icu-c67.sh"
+grep -Fq 'BLOCKED physical_execution:' "$tmp/output"
+[ ! -e "$tmp/workspace/bin/icu" ]
+printf '%s\n' 'PASS simulated profile cannot install or exercise a declared candidate'
