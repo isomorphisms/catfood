@@ -3,11 +3,13 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 fail() { printf 'catfood Android plan: %s\n' "$*" >&2; exit 2; }
-[ "$#" -eq 3 ] || fail 'usage: plan-build.sh APPLICATION_CONTRACT phone|c67 SOURCE_SHA'
-contract=$1
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || fail 'usage: plan-build.sh APPLICATION_CONTRACT phone|c67 SOURCE_SHA [device-specific|universal]'
+input_contract=$1
 requested=$2
 source_sha=$3
-[ -f "$contract" ] || fail "missing application contract: $contract"
+artifact_kind=${4:-device-specific}
+case "$artifact_kind" in device-specific|universal) ;; *) fail 'artifact kind must be device-specific or universal' ;; esac
+[ -f "$input_contract" ] || fail "missing application contract: $input_contract"
 case "$requested" in phone|c67) ;; *) fail "unknown requested target: $requested" ;; esac
 printf '%s\n' "$source_sha" | grep -Eq '^[0123456789abcdef]{40}$' ||
     fail 'source SHA must be an exact lowercase 40-character commit'
@@ -17,8 +19,21 @@ catfood_commit=$(git -C "$root" rev-parse HEAD 2>/dev/null) ||
     fail 'Cat Food must be an exact Git checkout'
 printf '%s\n' "$catfood_commit" | grep -Eq '^[0123456789abcdef]{40}$' ||
     fail 'invalid Cat Food revision'
-matrix="$root/android/application-targets.tsv"
-[ -f "$matrix" ] || fail 'missing authoritative application target matrix'
+# Hash and parse the same byte snapshots throughout this request. Only the
+# committed owner registry and matrix can supply this policy identity.
+materials=$(mktemp -d) || fail 'cannot stage Android plan inputs'
+trap 'rm -rf "$materials"' EXIT
+trap 'exit 1' HUP INT TERM
+contract=$materials/contract.tsv
+matrix=$materials/application-targets.tsv
+labels=$materials/application-labels.tsv
+cp -- "$input_contract" "$contract" || fail 'cannot read application contract'
+for policy in application-targets.tsv application-labels.tsv; do
+    git -C "$root" cat-file blob "$catfood_commit:android/$policy" > "$materials/$policy" ||
+        fail "missing committed Android policy: $policy"
+    cmp -s "$materials/$policy" "$root/android/$policy" ||
+        fail "policy differs from Cat Food commit: $policy"
+done
 awk -F '\t' '
     BEGIN { ok=1 }
     /^[[:space:]]*#/ {next}
@@ -51,8 +66,6 @@ printf '%s\n' "$package" | grep -Eq '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9
 [ -n "$launcher_label" ] || fail 'launcher label is missing'
 # The leaf build cannot authorize its own rebranding: Cat Food maintains the
 # approved application name independently of the source contract.
-labels="$root/android/application-labels.tsv"
-[ -f "$labels" ] || fail 'missing approved launcher-identity registry'
 approved_label=$(awk -F '\t' -v repository="$repository" -v package="$package" '
     /^[[:space:]]*#/ {next}
     $1==repository && $2==package {n++; value=$3; if(NF!=3) exit 2}
@@ -62,6 +75,12 @@ approved_label=$(awk -F '\t' -v repository="$repository" -v package="$package" '
     fail "launcher identity changed against Cat Food policy: $launcher_label"
 printf '%s\n' "$min_sdk" | grep -Eq '^[0-9]+$' || fail 'invalid minimum SDK'
 case "$packaging" in shared|split) ;; *) fail 'packaging must be shared or split' ;; esac
+# A leaf's shared-package preference is not authority to add native payloads
+# to a named-device delivery. Universal packaging requires a separate request.
+case "$artifact_kind" in
+    device-specific) packaging=split ;;
+    universal) packaging=shared ;;
+esac
 for abi in armeabi-v7a arm64-v8a; do
     value=$(field "$abi")
     case "$value" in supported|incompatible|unknown) ;; *)
@@ -90,10 +109,11 @@ printf 'package_id\t%s\n' "$package"
 printf 'launcher_label\t%s\n' "$launcher_label"
 printf 'min_sdk\t%s\n' "$min_sdk"
 printf 'packaging\t%s\n' "$packaging"
+printf 'artifact_kind\t%s\n' "$artifact_kind"
 printf 'requested_target\t%s\n' "$requested"
 printf 'target\tdevice\tabi\tobligation\tacceptance\n'
 for target in phone c67; do
-    if [ "$requested" = c67 ] && [ "$target" = phone ]; then continue; fi
+    if [ "$artifact_kind" = device-specific ] && [ "$requested" = c67 ] && [ "$target" = phone ]; then continue; fi
     row=$(awk -F '\t' -v t="$target" '$1==t {print $2 "\t" $3}' "$matrix")
     abi=$(printf '%s\n' "$row" | cut -f2)
     status=$(field "$abi")

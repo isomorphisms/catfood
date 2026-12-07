@@ -5,7 +5,20 @@ on:
   pull_request:
 
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: bootstrap.yml
+      validation_job: bootstrap
   bootstrap:
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: bootstrap-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -17,6 +30,9 @@ jobs:
         with:
           suite: ci/aici.suite.tsv
           root: .
+      - name: Exercise workbench scheduling across bookkeeping commits
+        shell: sh
+        run: sh tests/workbench-scheduling.sh
       - name: Check stage-zero syntax
         shell: sh
         run: |
@@ -58,6 +74,12 @@ jobs:
       - name: Verify exact published Reddit archives without launching Android
         shell: sh
         run: sh tests/android-reddit-artifact.sh
+      - name: Verify exact paired Ish archives without launching Android
+        shell: sh
+        run: sh tests/android-ish-artifact.sh
+      - name: Exercise cross-language target identity command boundary
+        shell: sh
+        run: sh tests/android-target-cli.sh
       - name: Exercise Crawl Space Android runtime contract
         shell: sh
         run: sh tests/android-crawlspace.sh

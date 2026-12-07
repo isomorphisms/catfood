@@ -5,6 +5,9 @@ on:
     branches: [android/device-acceptance-bundles]
     paths:
       - 'android/acceptance/**'
+      - 'gopeed.ysh'
+      - 'android/install-local-clients.sh'
+      - 'tests/android-local-clients.sh'
       - 'android/install.sh'
       - 'android/check.sh'
       - 'tests/android-acceptance-bundles.sh'
@@ -13,6 +16,9 @@ on:
   pull_request:
     paths:
       - 'android/acceptance/**'
+      - 'gopeed.ysh'
+      - 'android/install-local-clients.sh'
+      - 'tests/android-local-clients.sh'
       - 'android/install.sh'
       - 'android/check.sh'
       - 'tests/android-acceptance-bundles.sh'
@@ -45,6 +51,9 @@ jobs:
 
       - name: Build and verify both corrected self-contained bundles
         run: sh android/acceptance/build-bundles-v2.sh
+
+      - name: Exercise the Gopeed installer shipped in each archive
+        run: sh tests/android-acceptance-bundles-v2.sh dist/device-acceptance
 
       - name: Retain exact bundles
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

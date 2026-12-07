@@ -20,7 +20,9 @@ unsupported C67 remains incompatible, and unresolved C67 remains blocked.
 A C67-only request does not infer a reverse A1 obligation.
 
 The plan includes Cat Food commit, authoritative matrix hash, app requirement
-hash, and exact source SHA. Downstream stages must hash the whole plan and
+hash, and exact source SHA. The resolver reads both policy files from the
+recorded Cat Food commit and refuses differing working copies. It snapshots the
+application contract once for both parsing and hashing. Downstream stages must hash the whole plan and
 bind that digest to their own artifact and validation receipts. The plan is
 not an authorized release, even if its requirements claim support.
 

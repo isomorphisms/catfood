@@ -541,6 +541,16 @@ latest_source_from() {
     fatal "no source-changing commit found on first-parent history from $start"
 }
 
+# Validation includes the verifier, test programs, workflows and target rules.
+# Only receipt and job data are interchangeable for workbench scheduling.
+workbench_source() {
+    revision=$(git -C "$root" rev-parse --verify "${1}^{commit}") || fatal 'unknown workbench revision'
+    git -C "$root" rev-list --first-parent -1 "$revision" -- . \
+        ':(exclude)followers/jobs/**' ':(exclude)followers/receipts/**' \
+        ':(exclude)followers/host-receipts/**' ':(exclude)followers/evidence/**' \
+        ':(exclude)followers/reconciliations/**'
+}
+
 latest_source() {
     latest_source_from HEAD
 }
@@ -912,6 +922,7 @@ matrix() {
 case ${1:-} in
     affected) [ "$#" -eq 2 ] || fatal 'affected TRIGGER'; affected "$2" ;;
     stale-target) shift; stale_target "$@" ;;
+    workbench-source) [ "$#" -eq 2 ] || fatal 'workbench-source COMMIT'; workbench_source "$2" ;;
     latest) [ "$#" -eq 1 ] || fatal 'latest takes no arguments'; latest_source ;;
     resolve) [ "$#" -eq 2 ] || fatal 'resolve TRIGGER'; resolve_trigger "$2" ;;
     prepare) shift; prepare "$@" ;;
@@ -924,5 +935,5 @@ case ${1:-} in
     block) shift; mark_blocked "$@" ;;
     supersede-ancestors) shift; supersede_ancestors "$@" ;;
     blockers) shift; merge_blockers "$@" ;;
-    *) fatal 'usage: manage.sh affected|latest|resolve|prepare|reconcile|pending|matrix|host-matrix|host-reconcile|record|block|supersede-ancestors|blockers ...' ;;
+    *) fatal 'usage: manage.sh affected|workbench-source|latest|resolve|prepare|reconcile|pending|matrix|host-matrix|host-reconcile|record|block|supersede-ancestors|blockers ...' ;;
 esac

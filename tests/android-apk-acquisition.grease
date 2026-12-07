@@ -15,7 +15,7 @@ mkdir -p "$catfood/android" "$aici/android-signing" "$work/bin" "$work/delivery"
 cp "$root/catfood" "$root/repository-aliases.tsv" "$catfood/"
 mkdir "$catfood/ci"
 cp "$root/ci/repositories.sh" "$catfood/ci/"
-cp "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
+cp "$root/android/check-apk-native.pi" "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
 git -C "$aici" init -q
 git -C "$aici" remote add origin https://github.com/isomorphisms/ai-ci.git
 cat > "$aici/android-signing/check-delivery.grease" <<'VERIFIER'
@@ -23,7 +23,7 @@ set -eu
 test "$2" = org.algebraicvarietyexplorer
 test "$3" = arm64-v8a
 test "$4" = c67
-test "$(cat "$1")" = release-fixture
+test "$(unzip -p "$1" fixture.marker)" = release-fixture
 var hash = $(sha256sum "$1" | cut -d ' ' -f1)
 var bytes = $(wc -c < "$1" | tr -d '[:space:]')
 printf 'schema\taici-android-release-delivery-v1\nresult\tPASS\npackage\t%s\nversion_code\t7\nabi\t%s\ntarget\t%s\nsigning_lane\trelease\nsigner_cert_sha256\t%s\napk_sha256\t%s\napk_bytes\t%s\n' \
@@ -47,21 +47,37 @@ var original_path = ENV.PATH
 setglobal ENV.PATH = "$work/bin:$original_path"
 var served = "$work/served.apk"
 setglobal ENV.CATFOOD_APK_FIXTURE = served
-printf 'release-fixture\n' > "$served"
+mkdir -p "$work/content/lib/arm64-v8a" "$work/content/assets"
+printf 'release-fixture\n' > "$work/content/fixture.marker"
+# Host ELF fixture for section inspection. ABI and signature checks here are simulated.
+var stripped = "$work/content/lib/arm64-v8a/libfixture.so"
+objcopy --strip-all /bin/true "$stripped"
+cd "$work/content" {
+    zip -q "$served" fixture.marker lib/arm64-v8a/libfixture.so
+}
 var digest = $(sha256sum "$served" | cut -d ' ' -f1)
 var size = $(wc -c < "$served" | tr -d '[:space:]')
 var index = "$catfood/android/apk-delivery.tsv"
-cp "$root/android/apk-delivery.tsv" "$index"
+head -n 1 "$root/android/apk-delivery.tsv" > "$index"
 
 commit_index() {
-    git -C "$catfood" add android/apk-delivery.tsv android/application-targets.tsv
+    git -C "$catfood" add android/apk-delivery.tsv android/application-targets.tsv android/check-apk-native.pi
     git -C "$catfood" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
+}
+
+record_served_bytes() {
+    var current_digest = $(sha256sum "$served" | cut -d ' ' -f1)
+    var current_size = $(wc -c < "$served" | tr -d '[:space:]')
+    head -n 1 "$root/android/apk-delivery.tsv" > "$index"
+    awk -F '\t' -v OFS='\t' -v h="$current_digest" -v b="$current_size" '{$8=h; $9=b; print}' "$work/row" >> "$index"
+    commit_index
 }
 
 expect_failure() {
     var status = $1
     var requested = $2
-    if sh "$catfood/catfood" acquire-android-apk "$repo" "$requested" c67 "$aici" "$work/delivery" > "$work/result" 2> "$work/error"; then
+    var target = ${3:-c67}
+    if sh "$catfood/catfood" acquire-android-apk "$repo" "$requested" "$target" "$aici" "$work/delivery" > "$work/result" 2> "$work/error"; then
         printf 'unexpected acquisition success: %s\n' "$status" >&2
         exit 1
     fi
@@ -73,6 +89,18 @@ expect_failure() {
         exit 1
     fi
 }
+
+# Strip inspection accepts ordinary native-free APKs and ELF files with no
+# section table. The signing verifier independently enforces the requested ABI.
+cd "$work/content" {
+    zip -q "$work/no-native.apk" fixture.marker
+    objcopy --strip-section-headers "$stripped" assets/sectionless
+    zip -q "$work/sectionless.apk" assets/sectionless
+}
+PYTHONPATH='' ithon "$root/android/check-apk-native.pi" "$work/no-native.apk" > "$work/result"
+grep -Fx "$(printf 'native_elf_members\t0')" "$work/result" >/dev/null
+PYTHONPATH='' ithon "$root/android/check-apk-native.pi" "$work/sectionless.apk" > "$work/result"
+grep -Fx "$(printf 'native_elf_members\t1')" "$work/result" >/dev/null
 
 git -C "$catfood" init -q
 commit_index
@@ -89,19 +117,49 @@ var selected = $(awk -F '\t' '$1 == "apk_path" { print $2 }' "$work/result")
 test "$(sha256sum "$selected" | cut -d ' ' -f1)" = "$digest"
 grep -Fx "$(printf 'signing_lane\trelease')" "$work/result" >/dev/null
 
+grep -Fx "$(printf 'native_elf_members\t1')" "$work/result" >/dev/null
+printf '#!/bin/sh\nexit 0\n' > "$work/bin/readelf"
+chmod 0700 "$work/bin/readelf"
+expect_failure APK_NATIVE_PAYLOAD_REJECTED "$source"
+grep -F 'missing ELF section count' "$work/error" >/dev/null
+rm "$work/bin/readelf"
+expect_failure MISSING_DELIVERY "$source" phone
+mv "$served" "$work/unavailable.apk"
+expect_failure APK_UNRETRIEVABLE "$source"
+mv "$work/unavailable.apk" "$served"
+head -n 1 "$root/android/apk-delivery.tsv" > "$index"
+awk -F '\t' -v OFS='\t' '{$4="org.other"; print}' "$work/row" >> "$index"
+commit_index
+expect_failure APK_VERIFICATION_FAILED "$source"
+
+# A real static symbol table in an asset must be rejected even if the same
+# APK also contains a clean native library and the simulated signing check passes.
+objcopy --add-symbol fixture=.text:0,global "$stripped" "$work/content/assets/worker"
+cd "$work/content" {
+    zip -q "$served" assets/worker
+}
+record_served_bytes
+expect_failure APK_NATIVE_PAYLOAD_REJECTED "$source"
+grep -F 'debug or symbol section .symtab in' "$work/error" >/dev/null
+
+objcopy --add-section .debug_info="$work/content/fixture.marker" "$stripped" "$work/content/assets/worker"
+# Force replacement even when ZIP update timestamps and sizes match.
+rm "$served"
+cd "$work/content" {
+    zip -q "$served" fixture.marker lib/arm64-v8a/libfixture.so assets/worker
+}
+record_served_bytes
+expect_failure APK_NATIVE_PAYLOAD_REJECTED "$source"
+grep -F 'debug or symbol section .debug_info in' "$work/error" >/dev/null
+
 printf 'replacement-bytes\n' > "$served"
 expect_failure APK_DIGEST_MISMATCH "$source"
 test "$(find "$work/delivery" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d '[:space:]')" = 1
 
-var replacement_digest = $(sha256sum "$served" | cut -d ' ' -f1)
-var replacement_size = $(wc -c < "$served" | tr -d '[:space:]')
-cp "$root/android/apk-delivery.tsv" "$index"
-printf '%s\t%s\tc67\t%s\t7\t%s\t%s\t%s\t%s\t%s\n' \
-    "$repo" "$source" "$package" "$producer" "$verifier" "$replacement_digest" "$replacement_size" "$url" >> "$index"
-commit_index
+record_served_bytes
 expect_failure APK_VERIFICATION_FAILED "$source"
 
 cat "$work/row" >> "$index"
 commit_index
 expect_failure AMBIGUOUS_DELIVERY "$source"
-printf 'PASS APK acquisition: committed row, pinned verifier, exact bytes, wrong bytes, signer refusal, stale and duplicate requests\n'
+printf 'PASS APK acquisition: source, target, package, locator, bytes, native ELF sections, verifier refusal and duplicate rows\n'

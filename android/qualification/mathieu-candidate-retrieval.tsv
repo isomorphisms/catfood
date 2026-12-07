@@ -1,0 +1,23 @@
+field	value
+repository	isomorphismes/mathieu
+source_commit	ad3335975f3750bcc62e543ba4c264b7af461edd
+source_branch	work/universal-charcoal
+contains_application_revision	eaecd86fb62b1e80177602873ea8b046cbb57e00
+workflow_artifact	https://github.com/isomorphismes/mathieu/actions/runs/42005321201/artifacts/13405861043
+archive_sha256	20e345ca6c85420e60ea9dda4e15dae9c8f6416899f04760846a08e2e39ff386
+archive_expires_utc	2027-02-03T09:47:45Z
+package	org.isomorphisms.mathieu
+version_code	2
+signer_lane	development
+signer_cert_sha256	f997a30170a967e073ab47e1212a71b3967ffe2e1e88d78d659c77bf085cb3fe
+miro_a1_member	mathieu-armeabi-v7a.apk
+miro_a1_native_member	lib/armeabi-v7a/libmathieu.so
+miro_a1_apk_bytes	70157
+miro_a1_apk_sha256	2b3c51254027164701bf48f4d47b2c0935a43e564cab4563a3ee0317a3d9ee32
+miro_c67_member	mathieu-arm64-v8a.apk
+miro_c67_native_member	lib/arm64-v8a/libmathieu.so
+miro_c67_apk_bytes	70155
+miro_c67_apk_sha256	84a75e9e6a9298c58505c04ca9da7a704f0f38498d1ab29f3c3aad15d30e36de
+checked	archive digest, producer source receipts, APK member digests, package, version, per-device ABI, apksigner verification and certificate digest
+direct_per_device_apk	MISSING_DELIVERY
+physical_device	NOT_VERIFIED

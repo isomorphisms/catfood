@@ -29,6 +29,9 @@ for stage in "$phone" "$tablet"; do
     cp "$root/android/acceptance/run-v2.sh" "$stage/run.sh"
     chmod +x "$stage/run.sh"
     cp "$cloud_file" "$stage/payload/google-drive-unzip.ysh"
+    for file in gopeed.ysh android/install-local-clients.sh; do
+        git -C "$root" show "$bundle_ref:$file" > "$stage/payload/catfood/$file"
+    done
 
     sed -i \
         -e "s/$old_cloud_ref/$cloud_ref/g" \

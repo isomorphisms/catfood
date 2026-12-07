@@ -29,11 +29,14 @@ EOF
 cat > "$fake_bin/pm" <<'EOF'
 #!/bin/sh
 [ "$1 $2 $3" = 'list packages -3' ] || exit 2
+[ "${CATFOOD_TEST_PM_EMPTY:-0}" != 1 ] || exit 0
 printf '%s\n' package:com.example.reader package:com.example.maps
+exit "${CATFOOD_TEST_PM_STATUS:-0}"
 EOF
 cat > "$fake_bin/dpkg-query" <<'EOF'
 #!/bin/sh
 printf 'curl\t8.0\ntermux-api\t1.0\n'
+exit "${CATFOOD_TEST_DPKG_STATUS:-0}"
 EOF
 chmod 0755 "$fake_bin/getprop" "$fake_bin/pm" "$fake_bin/dpkg-query"
 
@@ -139,5 +142,37 @@ if common env CATFOOD_TARGET=c67 CATFOOD_DEVICE_ABI=arm64-v8a \
 fi
 grep -F 'Android target mismatch' "$tmp/wrong-c67.err" >/dev/null
 test ! -s "$tmp/wrong-c67.tsv"
+
+# Inventory remains useful if a package service fails, but its partial stdout
+# must never become a verified inventory or hash of an empty collection.
+common env CATFOOD_TEST_PM_STATUS=1 sh "$root/catfood" inspect > "$tmp/pm-failed.tsv"
+grep -Fx 'meta	android_packages_sha256	-	unavailable' "$tmp/pm-failed.tsv" >/dev/null
+if grep -q '^android_package	' "$tmp/pm-failed.tsv"; then exit 1; fi
+grep -Fx "meta	termux_packages_sha256	$termux_packages_sha256	dpkg-query+sha256" "$tmp/pm-failed.tsv" >/dev/null
+common env CATFOOD_TEST_DPKG_STATUS=1 sh "$root/catfood" inspect > "$tmp/dpkg-failed.tsv"
+grep -Fx 'meta	termux_packages_sha256	-	unavailable' "$tmp/dpkg-failed.tsv" >/dev/null
+if grep -q '^termux_package	' "$tmp/dpkg-failed.tsv"; then exit 1; fi
+grep -Fx "meta	android_packages_sha256	$android_packages_sha256	pm-user+sha256" "$tmp/dpkg-failed.tsv" >/dev/null
+common env CATFOOD_TEST_PM_EMPTY=1 sh "$root/catfood" inspect > "$tmp/pm-empty.tsv"
+empty_sha256=$(printf '' | sha256sum | cut -d ' ' -f1)
+grep -Fx "meta	android_packages_sha256	$empty_sha256	pm-user+sha256" "$tmp/pm-empty.tsv" >/dev/null
+
+common sh "$root/catfood" packages "$tmp/pm-failed.tsv" > "$tmp/pm-report.tsv"
+grep -Fx '# android_packages_evidence	unavailable' "$tmp/pm-report.tsv" >/dev/null
+grep -Fx '# termux_packages_evidence	dpkg-query+sha256' "$tmp/pm-report.tsv" >/dev/null
+common sh "$root/catfood" packages "$tmp/pm-empty.tsv" > "$tmp/empty-report.tsv"
+grep -Fx '# android_packages_evidence	pm-user+sha256' "$tmp/empty-report.tsv" >/dev/null
+
+# Preserve observed rows independently of an unavailable SHA-256.
+cat > "$fake_bin/sha256sum" <<'EOF'
+#!/bin/sh
+printf '%064d  -\n' 0
+exit 1
+EOF
+chmod 0755 "$fake_bin/sha256sum"
+common sh "$root/catfood" inspect > "$tmp/hash-failed.tsv"
+grep -Fx 'meta	android_packages_sha256	-	pm-user' "$tmp/hash-failed.tsv" >/dev/null
+grep -Fx 'meta	termux_packages_sha256	-	dpkg-query' "$tmp/hash-failed.tsv" >/dev/null
+grep -Fx 'android_package	com.example.reader	-	pm-user' "$tmp/hash-failed.tsv" >/dev/null
 
 printf '%s\n' 'Cat Food device inventory, Manager record, comparison, and report pass'

@@ -1,0 +1,72 @@
+"""Inspect the shipped ELF members without modifying the signed APK."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from builtins import OSError, RuntimeError, SystemExit, dict, repr
+
+def inspect_sections(snapshot ∈ object, member ∈ str) → None:
+    report ∈ object ← subprocess.run(["readelf", "--wide", "--file-header", "--section-headers", str(snapshot)],
+        capture_output=True, text=True, errors="replace", env=dict(os.environ, LC_ALL="C"))
+    status ∈ int ← report.returncode
+    if status != 0 or bool(report.stderr):
+        raise RuntimeError("cannot inspect native member " + member)
+    text ∈ str ← report.stdout
+    header ∈ object ← re.search(r"^  Number of section headers:\s+(\d+)(?: \((\d+)\))?\s*$", text, re.MULTILINE)
+    if not header:
+        raise RuntimeError("missing ELF section count for " + member)
+    expected ∈ int ← int(header.group(2) or header.group(1))
+    observed ∈ int ← 0
+    lines ∈ list[str] ← text.splitlines()
+    debug_prefixes ∈ object ← (".debug_", ".zdebug_", ".stab", ".gnu.debuglto_", ".gnu.linkonce.wi.")
+    for line in lines:
+        section ∈ object ← re.match(r"^\s*\[\s*\d+\]\s+(\S+)\s+(\S+)", line)
+        if section:
+            observed ← observed + 1
+            name ∈ str ← section.group(1)
+            kind ∈ str ← section.group(2)
+            if kind == "SYMTAB" or name.startswith(debug_prefixes) or name in (".gdb_index", ".gnu_debugdata"):
+                raise RuntimeError("debug or symbol section " + name + " in " + member)
+
+    no_sections ∈ int ← text.find("There are no sections in this file.")
+    if observed != expected or (expected == 0 and no_sections == -1):
+        raise RuntimeError("incomplete ELF section report for " + member)
+
+def inspect_apk(apk ∈ str) → int:
+    count ∈ int ← 0
+    payload_bytes ∈ int ← 0
+    with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(apk) as archive:
+        snapshot ∈ object ← Path(directory).joinpath("payload")
+        members ∈ list[object] ← archive.infolist()
+        for member in members:
+            display_name ∈ str ← repr(member.filename)
+            if member.is_dir():
+                continue
+            with archive.open(member) as source:
+                prefix ∈ bytes ← source.read(4)
+                if prefix != b"\x7fELF":
+                    if member.filename.startswith("lib/") and member.filename.endswith(".so"):
+                        raise RuntimeError("invalid native library " + display_name)
+                    continue
+                with snapshot.open("wb") as output:
+                    output.write(prefix)
+                    shutil.copyfileobj(source, output)
+            inspect_sections(snapshot, display_name)
+            count ← count + 1
+            member_size ∈ int ← member.file_size
+            payload_bytes ← payload_bytes + member_size
+    print("native_elf_members\t" + str(count))
+    print("native_elf_bytes\t" + str(payload_bytes))
+    return 0
+
+args ∈ list[str] ← sys.argv
+if len(args) != 2:
+    raise SystemExit("usage: ithon check-apk-native.pi APK")
+try:
+    raise SystemExit(inspect_apk(args[1]))
+except (RuntimeError, OSError, zipfile.BadZipFile) as error:
+    raise SystemExit(str(error))
