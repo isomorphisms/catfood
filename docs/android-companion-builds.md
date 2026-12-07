@@ -17,7 +17,12 @@ describe values: actual file fields are separated by tabs.
 
 A phone request emits A1 plus C67 obligations. Compatible C67 is required;
 unsupported C67 remains incompatible, and unresolved C67 remains blocked.
-A C67-only request does not infer a reverse A1 obligation.
+A C67-only request does not infer a reverse A1 obligation. A `tablet` request
+emits only `TAB_P10` with ABI `arm64-v8a` and a device-specific artifact.
+Unknown or incompatible ARM64 support leaves this requested build blocked.
+Current firmware, storage and physical operation require observations on the
+tablet itself. The approved phone-pair workflow can still be explicitly
+requested with the `universal` artifact kind.
 
 The plan includes Cat Food commit, authoritative matrix hash, app requirement
 hash, and exact source SHA. The resolver reads both policy files from the

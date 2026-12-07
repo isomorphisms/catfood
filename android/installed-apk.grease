@@ -43,12 +43,16 @@ done <<PACKAGE_PATHS
 $paths
 PACKAGE_PATHS
 
+apk_stat() { "$android_bin/toybox" stat -L -c '%d:%i:%Y:%Z:%s' "$base"; }
+identity=$(apk_stat) || outcome APK_UNREADABLE
 digest_line=$("$android_bin/toybox" sha256sum "$base") || outcome APK_UNREADABLE
 digest=${digest_line%% *}
-bytes=$("$android_bin/toybox" stat -c %s "$base") || outcome APK_UNREADABLE
+bytes=${identity##*:}
 new_paths=$("$android_bin/pm" path --user "$user" "$package") || outcome PACKAGE_CHANGED
 new_user=$("$android_bin/am" get-current-user) || outcome ANDROID_USER_UNAVAILABLE
-[ "$paths" = "$new_paths" ] && [ "$user" = "$new_user" ] || outcome PACKAGE_CHANGED
+new_identity=$(apk_stat) || outcome PACKAGE_CHANGED
+[ "$paths" = "$new_paths" ] && [ "$user" = "$new_user" ] &&
+    [ "$identity" = "$new_identity" ] || outcome PACKAGE_CHANGED
 printf 'android_user\t%s\napk_path\t%s\napk_sha256\t%s\n' "$user" "$base" "$digest"
 printf 'apk_bytes\t%s\napk_hash_scope\tbase\nsplit_count\t%s\n' "$bytes" "$splits"
 PROBE

@@ -187,3 +187,10 @@ After installation, `android/acceptance/ish-installed.grease` accepts exactly
 `phone|c67|tablet` and an absolute, observed installed workspace. Run it with
 the delivered Grease command. It executes the runtime and writes a separate
 instance-bound receipt; a passing host artifact test cannot substitute for it.
+
+
+`catfood inspect` records bounded, read-only hardware and storage observations
+for the locally observed Android target. Mount visibility, command discovery
+and package listings have separate evidence fields. A storage alias or a
+visible mount alone cannot establish SD card presence. The inspection records
+timestamps and firmware observations and leaves physical runtime acceptance open.

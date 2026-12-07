@@ -45,6 +45,7 @@ cat > "$bin/toybox" <<'TOYBOX'
 if [ "$1" = sha256sum ]; then
     case $CATFOOD_FIXTURE_MODE in
         changed|user_changed) : > "$CATFOOD_FIXTURE/hashed" ;;
+        replaced_base) "$@" || exit 1; cp "$2" "$2.new" && mv "$2.new" "$2"; exit ;;
         bad_hash) printf 'not-a-digest  %s\n' "$2"; exit ;;
     esac
 fi
@@ -122,6 +123,8 @@ setglobal ENV.CATFOOD_FIXTURE_MODE = 'changed'
 expect_failure PACKAGE_CHANGED
 rm "$temp/hashed"
 setglobal ENV.CATFOOD_FIXTURE_MODE = 'user_changed'
+expect_failure PACKAGE_CHANGED
+setglobal ENV.CATFOOD_FIXTURE_MODE = 'replaced_base'
 expect_failure PACKAGE_CHANGED
 
 # A failed transport may still leave complete-looking stdout. The status of

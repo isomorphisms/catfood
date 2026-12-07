@@ -3,14 +3,17 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 fail() { printf 'catfood Android plan: %s\n' "$*" >&2; exit 2; }
-[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || fail 'usage: plan-build.sh APPLICATION_CONTRACT phone|c67 SOURCE_SHA [device-specific|universal]'
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || fail 'usage: plan-build.sh APPLICATION_CONTRACT phone|c67|tablet SOURCE_SHA [device-specific|universal]'
 input_contract=$1
 requested=$2
 source_sha=$3
 artifact_kind=${4:-device-specific}
 case "$artifact_kind" in device-specific|universal) ;; *) fail 'artifact kind must be device-specific or universal' ;; esac
 [ -f "$input_contract" ] || fail "missing application contract: $input_contract"
-case "$requested" in phone|c67) ;; *) fail "unknown requested target: $requested" ;; esac
+case "$requested" in phone|c67|tablet) ;; *) fail "unknown requested target: $requested" ;; esac
+if [ "$requested" = tablet ] && [ "$artifact_kind" = universal ]; then
+    fail 'tablet plans support the device-specific artifact kind only'
+fi
 printf '%s\n' "$source_sha" | grep -Eq '^[0123456789abcdef]{40}$' ||
     fail 'source SHA must be an exact lowercase 40-character commit'
 command -v sha256sum >/dev/null 2>&1 || fail 'sha256sum is required'
@@ -93,7 +96,9 @@ awk -F '\t' '
     seen[$1]++ {exit 2}
     $1=="phone" && !($2=="MIRO_A1" && $3=="armeabi-v7a" && $4=="primary") {exit 2}
     $1=="c67" && !($2=="MIRO_C67" && $3=="arm64-v8a" && $4=="paired") {exit 2}
-    END {if (seen["phone"]!=1 || seen["c67"]!=1) exit 2}
+    $1=="tablet" && !($2=="TAB_P10" && $3=="arm64-v8a" && $4=="active") {exit 2}
+    $1!="phone" && $1!="c67" && $1!="tablet" {exit 2}
+    END {if (seen["phone"]!=1 || seen["c67"]!=1 || seen["tablet"]!=1) exit 2}
 ' "$matrix" || fail 'invalid Cat Food Android target matrix'
 contract_sha=$(sha256sum "$contract" | awk '{print $1}')
 matrix_sha=$(sha256sum "$matrix" | awk '{print $1}')
@@ -112,8 +117,12 @@ printf 'packaging\t%s\n' "$packaging"
 printf 'artifact_kind\t%s\n' "$artifact_kind"
 printf 'requested_target\t%s\n' "$requested"
 printf 'target\tdevice\tabi\tobligation\tacceptance\n'
-for target in phone c67; do
-    if [ "$artifact_kind" = device-specific ] && [ "$requested" = c67 ] && [ "$target" = phone ]; then continue; fi
+case "$requested:$artifact_kind" in
+    tablet:device-specific) selected_targets=tablet ;;
+    c67:device-specific) selected_targets=c67 ;;
+    *) selected_targets='phone c67' ;;
+esac
+for target in $selected_targets; do
     row=$(awk -F '\t' -v t="$target" '$1==t {print $2 "\t" $3}' "$matrix")
     abi=$(printf '%s\n' "$row" | cut -f2)
     status=$(field "$abi")

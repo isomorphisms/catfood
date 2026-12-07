@@ -14,7 +14,7 @@ usage: ./catfood [--target]
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
-       ./catfood plan-android-build APPLICATION_CONTRACT phone|c67 SOURCE_SHA [device-specific|universal]
+       ./catfood plan-android-build APPLICATION_CONTRACT phone|c67|tablet SOURCE_SHA [device-specific|universal]
        ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY
        ./catfood quiet plan phone|c67 [safe|attention|aggressive]
        ./catfood classify-android-target PRODUCT MODEL PRIMARY_ABI
