@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   replay:
@@ -23,9 +24,52 @@ jobs:
         run: |
           mkdir output
           sh android/acceptance/replay-gopeed.sh gopeed-source output
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - id: publish
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gopeed-2be90ca6a9b0-packaged-${{ github.sha }}
           path: output/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Re-download the published artifact and record the runner that verified it
+        shell: sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.publish.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.publish.outputs.artifact-digest }}
+        run: |
+          set -eu
+          mkdir verified
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/published.zip"
+          printf '%s  %s\n' "$ARTIFACT_DIGEST" "$RUNNER_TEMP/published.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/published.zip" -d verified
+          diff -qr output verified
+          cd verified
+          for digest in *.sha256; do sha256sum -c "$digest"; done
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04
+          cpu=$(awk -F ': ' '$1 ~ /^model name[[:space:]]*$/ {print $2;exit}' /proc/cpuinfo)
+          test -n "$cpu"
+          {
+            printf 'artifact_id\t%s\n' "$ARTIFACT_ID"
+            printf 'artifact_sha256\t%s\n' "$ARTIFACT_DIGEST"
+            printf 'artifact_available_until\t%s\n' "$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" --jq .expires_at)"
+            printf 'observed_os\t%s\n' "$(uname -s)"
+            printf 'observed_release\tUbuntu-%s\n' "$VERSION_ID"
+            printf 'observed_architecture\t%s\n' "$(uname -m)"
+            printf 'observed_abi\t%s\n' "$(dpkg-architecture -qDEB_HOST_GNU_TYPE)"
+            printf 'observed_libc\t%s\n' "$(getconf GNU_LIBC_VERSION | cut -d' ' -f1)"
+            printf 'cpu_identity\t%s\n' "$cpu"
+            printf 'observed_account\t%s\n' "$(id -un)"
+            printf 'observed_hostname\t%s\n' "$(hostname)"
+            printf 'storage_identity\t%s\n' "$(df -P "$RUNNER_TEMP" | awk 'NR == 2 { print $1 ":" $6 }')"
+            printf 'runtime_identity\tgithub-artifact-validation\n'
+            printf 'recorded_at\t%s\n' "$(date -u +%FT%TZ)"
+          } > ../verified-host.tsv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gopeed-verification-${{ github.sha }}
+          path: verified-host.tsv
           if-no-files-found: error
           retention-days: 90
