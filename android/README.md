@@ -64,6 +64,7 @@ AICI_CHECKOUT OUTPUT_DIRECTORY` for a named-device APK handoff. `TARGET` is
 `phone` or `c67`, and `SOURCE_SHA` is the exact requested source revision.
 The workbench supplies Grease, a pinned ICK-built AICI signing verifier and the
 Android SDK build-tools at the paths configured for AICI's delivery check.
+The workbench also needs Ithon and GNU readelf to inspect release ELF sections.
 
 `apk-delivery.tsv` records reviewed producer outputs. Add a row after verifying
 the producer workflow revision and its receipt for the exact APK published as a
@@ -75,7 +76,11 @@ row. A row from an unreviewed producer or Cat Food branch grants no authority.
 The resolver reads the committed Cat Food index and target matrix. It extracts
 the signing check and identities from the recorded AICI revision, downloads to
 a private per-call directory, rehashes the bytes and runs the AICI release-lane
-check. Only a successful call prints `apk_path` and the bound receipt. Use those
+check. Before handoff, the resolver scans all ELF members of the downloaded APK
+for static symbol tables and debugging sections, including ELF assets outside
+the native library directory. The receipt reports the ELF member count and
+total uncompressed native bytes. Pre-strip sizes must come from the producer.
+Only a successful call prints `apk_path` and the bound receipt. Use those
 bytes for handoff and verify the digest again at the attachment boundary.
 `MISSING_DELIVERY` means the exact requested producer output is needed. The
 consumer can send that status to the build coordinator. A file from an earlier
@@ -115,12 +120,58 @@ a candidate rejected after device re-observation is retained under
 Known gaps remain visible. Installing all currently published packages is not a whole-distribution readiness claim while `check.sh ready <target>` still fails.
 ## Reconciled generations
 
-The current target/delivery branch carries the exact PowerVR and Reddit packages, Grease multicall commands, an explicit missing-artifact Ish obligation, device inventory commands and Shizuku export snapshots. See [the retirement record](../docs/android-generation-retirement.md) for exact prior heads, content comparisons, one successor per retired PR and outstanding acceptance. Inventory inspection/comparison never removes packages; preserving an export does not provision or start Shizuku. C67 retains its physical identity while sharing the AArch64 package lane.
+The current target/delivery branch carries the exact PowerVR and Reddit packages, Grease multicall commands, paired published Ish archives, device inventory commands and Shizuku export snapshots. See [the retirement record](../docs/android-generation-retirement.md) for exact prior heads, content comparisons, one successor per retired PR and outstanding acceptance. Inventory inspection/comparison never removes packages; preserving an export does not provision or start Shizuku. C67 retains its physical identity while sharing the AArch64 package lane.
 
 Maintained applications normally produce paired A1+C67 builds using
 `application-targets.tsv`, with A1 primary. `conversation-targets.tsv` retains
 program-specific build details and is mechanically checked against that policy.
+The build planner defaults named-device requests to `artifact_kind=device-specific`
+and `packaging=split`, even if the application contract prefers a shared APK.
+Each required row specifies its own ABI: A1 gets `armeabi-v7a`, C67 gets
+`arm64-v8a`. A C67-only request does not create an A1 obligation. The optional
+final `universal` argument to `plan-android-build` explicitly selects shared
+packaging and all supported maintained application targets. It does not add
+emulator architectures to the maintained target matrix.
+
+This is a planning boundary. Finished signed APK inspection, source/signature
+provenance, producer propagation, and direct delivery remain separately required
+under Cat Food #146, Flexible Pipes #234, and AI-CI #304. A plan is not an APK
+or an accepted delivery receipt. The independent companion verifier must replay
+the explicit artifact kind before universal plans can be admitted; the previous
+three-argument replay intentionally cannot accept the new universal plan.
+
 Old v1/v2 receipts remain historical declarations; version 3 receipts preserve
 the retained byte-seal schema, while new installation currentness uses version
 4 approved obligations. No launch/runtime/physical result is carried forward
 implicitly.
+
+## Mathematical glyph coverage
+
+The [Young Tableaux pixel test](../tests/android-math-glyphs/check.c) paints
+`λ μ ν ℕ ² ₁ − ÷ ×` in the pinned application's native `raster_text` path. It
+checks each character's shape and its position in the line, including raised
+and lowered digits. A second build marks the ASCII hyphen so its use in place
+of U+2212 remains detectable even though the shipped bitmaps look identical.
+The [host job](../.github/workflows/android-math-glyphs.yml) runs against the
+specified renderer revision. Android window presentation, device output, and
+other font engines need their own evidence.
+
+## MIRO first-run policy
+
+`catfood quiet plan phone|c67 [safe|attention|aggressive]` prints the notification
+policy and the exact package actions for the selected cleanup tier. The default
+package tier is `attention`. Each tier includes the preceding one. Unlisted
+packages are audit-only. The four notification settings and Do Not Disturb
+apply at every tier. Both phone models currently use the same policy.
+
+The plan reads checked-in facts only. A Kitchen or Flexible Pipes task applying
+it needs the actual device and Android user, prior values for restoration and
+verified Android authority. Device-local application and restoration remain
+tracked in [issue 83](https://github.com/isomorphisms/catfood/issues/83).
+
+The [runtime delivery progress record](../docs/runtime-delivery-progress.md)
+retains whole-inventory discovery and the unresolved shared producer work.
+After installation, `android/acceptance/ish-installed.grease` accepts exactly
+`phone|c67|tablet` and an absolute, observed installed workspace. Run it with
+the delivered Grease command. It executes the runtime and writes a separate
+instance-bound receipt; a passing host artifact test cannot substitute for it.

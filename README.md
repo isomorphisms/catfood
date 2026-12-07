@@ -118,6 +118,8 @@ Local checkout presence is a separate fact from inventory membership. `./catfood
 
 ### Repository transfers
 
+On a named Termux target, `./catfood ensure-grease` acquires the declared transfer support packages, including `gh`. Check `./catfood doctor github` to distinguish a missing CLI, unusable authentication, and a ready CLI. The check suppresses authentication output. Kitchen owns the [readable transfer procedure](https://github.com/isomorphisms/kitchen/blob/main/tasks/github-repository-transfer/HOW-TO-MOVE-A-GITHUB-REPOSITORY-TO-ANOTHER-ORGANIZATION.md). AICI tracks the [direct-command regression](https://github.com/isomorphisms/ai-ci/issues/191).
+
 New clones use the current repository addresses in `tools.tsv`. The finite,
 reviewed [repository alias list](repository-aliases.tsv) records former addresses,
 current addresses, and GitHub repository IDs observed during the transfer check.
@@ -151,6 +153,34 @@ status does not mean a successful install or live provider check. The existing
 for both A1 ARM32 and C67 ARM64.
 
 Android product commands come only from successfully installed runtime packages. After the delivered Grease package makes YSH available, the Cat Food control plane itself also installs its small `gopeed` REST client and the `gdl` / `go_down_load` aliases from the checked-out Cat Food version. It also installs pinned csvkit 2.2.0 into `~/opt/packages/csvkit` from binary Python wheels only and exposes the upstream `csv*`, `in2csv`, and `sql2csv` commands under `~/opt/bin`; the Termux Python/pip prerequisites are installed without recommended compiler packages. These helpers are convenience software, not Android product-delivery evidence. `android/delivery.tsv` therefore continues to describe only the maintained product inventory and its explicit gaps.
+
+## Non-root Idriç workspace
+
+On a Linux x86-64 build host, `./catfood workspace-idric doctor ABSOLUTE_WORKSPACE`
+checks the pinned Idriç compiler and bundled Chez. Replace `doctor` with
+`install` to acquire the exact [compiler bundle](https://github.com/isomorphisms/catfood/actions/runs/43745214326/artifacts/14173913711)
+using authenticated `gh`. An optional `.tar.gz` path uses already-downloaded
+bytes. Select an existing writable directory owned by the workspace user.
+
+Success prints the absolute compiler path and artifact identity. `bin/idric-env`
+beside the compiler supplies its matching Chez environment. Each install and
+reuse checks the [pinned material](workspace/idric-linux-x86_64.tsv), including
+entry types, file modes, symlinks, payload hashes, Chez arithmetic and compiler
+identity. An unavailable candidate or altered installation stops acquisition.
+
+GitHub retains this candidate until **2027-02-13 18:10 UTC**. A verified local
+archive continues to work after that date. Ordinary pull requests run the
+offline workspace regression tests. The manually dispatched **Workspace Idriç
+acquisition** workflow additionally exercises the live retained artifact.
+
+To renew the material, rebuild the same Idriç source with the
+[pinned bundle producer](https://github.com/isomorphisms/catfood/blob/0c48193d6293a254c65fba163ec271e898521c18/.github/workflows/idric-linux-x86_64-bundle.yml)
+and require its separate fresh-host Intervals job to pass. Verify the new ZIP
+against the artifact record and the archive against that job's independent
+receipt. Recompute the payload manifest and installed layout digests on the
+fresh extraction using the same checks as `workspace/idric.sh`. Update the
+material row and retention date together, then run `tests/workspace-idric.sh`
+with the new archive before adopting the renewal.
 
 ## Stage zero
 

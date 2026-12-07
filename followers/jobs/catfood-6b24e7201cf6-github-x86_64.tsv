@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-6b24e7201cf6-github-x86_64
+repository	isomorphisms/catfood
+branch	repair/runtime-gap-delivery
+pr	127
+trigger_commit	6b24e7201cf608bdaadc558622a4f47b83f0b77c
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	github-x86_64
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit 6b24e7201cf608bdaadc558622a4f47b83f0b77c on github-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	runtime
+acceptance_action	sh followers/accept-x86.sh github
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	github-only
+superseded_by	catfood-a34370c4b9eb-github-x86_64
+follow_policy	exact

@@ -102,13 +102,23 @@ awk -F '\t' -v pkg="$package" -v version="$version" -v abi="$abi" -v target="$ta
     }
 ' "$verified" || fail APK_RECEIPT_MISMATCH
 
+# Inspect each ELF in the same signed snapshot before exposing a handoff path.
+command -v ithon >/dev/null || fail NATIVE_CHECK_UNAVAILABLE
+command -v readelf >/dev/null || fail NATIVE_CHECK_UNAVAILABLE
+git -C "$catfood" show "$catfood_sha:android/check-apk-native.pi" > "$scratch/check-apk-native.pi" || fail NATIVE_CHECK_UNAVAILABLE
+var native_report = "$scratch/native.tsv"
+# The source Grease launcher exports its own Python 2 modules. Keep those
+# out of the checked Ithon frontend's Python 3 substrate.
+PYTHONPATH='' ithon "$scratch/check-apk-native.pi" "$candidate" > "$native_report" || fail APK_NATIVE_PAYLOAD_REJECTED
+
 # Only the per-invocation private path is eligible. Callers consume it on success.
 var final_hash = $(sha256sum "$candidate" | cut -d ' ' -f1)
 test "$final_hash" = "$expected_hash" || fail APK_DIGEST_MISMATCH
 var apk = "$scratch/$filename"
 mv -- "$candidate" "$apk"
 rm -rf -- "$scratch/android-signing"
+rm -- "$scratch/check-apk-native.pi"
 trap --remove EXIT HUP INT TERM
 printf 'apk_path\t%s\ncatfood_sha\t%s\nrepository\t%s\nsource_sha\t%s\nproducer_sha\t%s\nverifier_sha\t%s\n' \
     "$apk" "$catfood_sha" "$repository" "$source_sha" "$producer_sha" "$verifier_sha"
-cat "$verified"
+cat "$verified" "$native_report"

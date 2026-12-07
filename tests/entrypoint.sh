@@ -9,6 +9,29 @@ fake_bin=$temporary/bin
 log=$temporary/commands.tsv
 mkdir -p "$fake_bin"
 
+# Check all three states in isolation, including commands that print account data.
+auth_bin=$temporary/auth-bin
+mkdir "$auth_bin"
+for command in dirname awk; do
+    ln -s "$(command -v "$command")" "$auth_bin/$command"
+done
+if message=$(PATH=$auth_bin /bin/sh "$root/catfood" doctor github 2>&1); then exit 1; else code=$?; fi
+test "$code" -eq 127
+test "$message" = 'GitHub CLI missing'
+cat > "$auth_bin/gh" <<'EOF'
+#!/bin/sh
+[ "$*" = 'auth status --hostname github.com' ] || exit 2
+printf 'private account output\n'
+printf 'private diagnostic\n' >&2
+exit "$AUTH_STATUS"
+EOF
+chmod 0755 "$auth_bin/gh"
+if message=$(AUTH_STATUS=1 PATH=$auth_bin /bin/sh "$root/catfood" doctor github 2>&1); then exit 1; else code=$?; fi
+test "$code" -eq 1
+test "$message" = 'GitHub CLI authentication unavailable for github.com'
+message=$(AUTH_STATUS=0 PATH=$auth_bin /bin/sh "$root/catfood" doctor github 2>&1)
+test "$message" = 'GitHub CLI ready for github.com'
+
 cat > "$fake_bin/pkg" <<'EOF'
 #!/bin/sh
 printf 'pkg\t%s\n' "$*" >> "$CATFOOD_TEST_LOG"

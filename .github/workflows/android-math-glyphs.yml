@@ -1,0 +1,34 @@
+name: Android mathematical glyph pixels
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-math-glyphs.yml'
+      - 'tests/android-math-glyphs/**'
+  push:
+    paths:
+      - '.github/workflows/android-math-glyphs.yml'
+      - 'tests/android-math-glyphs/**'
+permissions:
+  contents: read
+jobs:
+  young-tableaux-host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphismes/young-tableaux
+          ref: d1fb04677bfd0e09269497ab8576e03a25d7a2cd
+          path: young-tableaux
+          persist-credentials: false
+      - id: ick
+        uses: isomorphisms/ai-ci/ick-host@4ea071a96239f3a29ca6d98454feb59947d87cfe
+      - name: Check the Android renderer on the host
+        env:
+          ICK_CC: ${{ steps.ick.outputs.compiler }}
+          YOUNG_TABLEAUX: ${{ github.workspace }}/young-tableaux
+          BUILD: ${{ runner.temp }}/android-math-glyphs
+        run: make -C tests/android-math-glyphs check

@@ -41,17 +41,17 @@ row() {
 }
 
 hash_file() {
-    file=$1
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$file" | awk '{ print $1 }'
-        return
+        checksum=$(sha256sum < "$1") || return 1
+    else
+        toybox=${CATFOOD_TOYBOX:-/system/bin/toybox}
+        [ -x "$toybox" ] || return 127
+        checksum=$("$toybox" sha256sum < "$1") || return 1
     fi
-    toybox=${CATFOOD_TOYBOX:-/system/bin/toybox}
-    if [ -x "$toybox" ]; then
-        "$toybox" sha256sum "$file" | awk '{ print $1 }'
-        return
-    fi
-    return 127
+    digest=${checksum%% *}
+    [ "${#digest}" -eq 64 ] || return 1
+    case $digest in *[!0123456789abcdef]*) return 1 ;; esac
+    printf '%s\n' "$digest"
 }
 
 prop() {
@@ -145,16 +145,16 @@ inspect_device() {
     inventory=$device_state/.inventory.$$
     android_packages=$device_state/.android-packages.$$
     termux_packages=$device_state/.termux-packages.$$
+    raw_packages=$device_state/.package-probe.$$
     : > "$android_packages"
     : > "$termux_packages"
-    trap 'rm -f "$inventory" "$android_packages" "$termux_packages"' EXIT HUP INT TERM
+    trap 'rm -f "$inventory" "$android_packages" "$termux_packages" "$raw_packages"' EXIT HUP INT TERM
 
     android_packages_evidence=unavailable
     android_packages_sha256=-
-    if command -v pm >/dev/null 2>&1; then
-        pm list packages -3 2>/dev/null |
-        sed -n 's/^package://p' |
-        LC_ALL=C sort -u > "$android_packages"
+    if command -v pm >/dev/null 2>&1 && pm list packages -3 > "$raw_packages" 2>/dev/null; then
+        sed -n 's/^package://p' "$raw_packages" > "$android_packages"
+        LC_ALL=C sort -u -o "$android_packages" "$android_packages"
         android_packages_evidence=pm-user
         if android_packages_sha256=$(hash_file "$android_packages"); then
             android_packages_evidence=pm-user+sha256
@@ -165,9 +165,9 @@ inspect_device() {
 
     termux_packages_evidence=unavailable
     termux_packages_sha256=-
-    if command -v dpkg-query >/dev/null 2>&1; then
-        dpkg-query -W -f='${Package}\t${Version}\n' 2>/dev/null |
-        LC_ALL=C sort -u > "$termux_packages"
+    if command -v dpkg-query >/dev/null 2>&1 &&
+        dpkg-query -W -f='${Package}\t${Version}\n' > "$raw_packages" 2>/dev/null; then
+        LC_ALL=C sort -u "$raw_packages" > "$termux_packages"
         termux_packages_evidence=dpkg-query
         if termux_packages_sha256=$(hash_file "$termux_packages"); then
             termux_packages_evidence=dpkg-query+sha256
@@ -233,7 +233,7 @@ inspect_device() {
     cp "$inventory" "$device_state/inventory.tsv"
     cp "$inventory" "$device_state/inspections/$stamp.tsv"
     cat "$inventory"
-    rm -f "$inventory" "$android_packages" "$termux_packages"
+    rm -f "$inventory" "$android_packages" "$termux_packages" "$raw_packages"
     trap - EXIT HUP INT TERM
 }
 
@@ -380,6 +380,14 @@ packages_command() {
     validate_inventory "$resolved_inventory"
     printf '# device\t%s\n' "$(meta "$resolved_inventory" device_id)"
     printf '# observed_at\t%s\n' "$(meta "$resolved_inventory" observed_at)"
+    awk -F '\t' '
+        $1 == "meta" && $2 == "android_packages_sha256" { android = $4 }
+        $1 == "meta" && $2 == "termux_packages_sha256" { termux = $4 }
+        END {
+            print "# android_packages_evidence\t" (android == "" ? "unavailable" : android)
+            print "# termux_packages_evidence\t" (termux == "" ? "unavailable" : termux)
+        }
+    ' "$resolved_inventory"
     printf '%s\n' '# kind<TAB>name<TAB>version<TAB>evidence'
     awk -F '\t' '$1 == "android_package" || $1 == "termux_package" { print }' "$resolved_inventory"
 }

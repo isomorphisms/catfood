@@ -187,8 +187,14 @@ The follower workflow resolves the current integrated source state to the exact 
 
 One provisioned workbench also runs the current PR head's host assertions. Before
 reuse, the workflow requires that head to resolve to the identical non-control
-source state. Runtime checks always run, even when no GitHub receipt job applies;
-only receipt creation is conditional. The installed Grease probe and its build
+source state. Bootstrap, stage-zero, linkage, and full-workbench checks can reuse a successful
+job from the same branch after a ledger update. The workflow checks the
+validation source, which includes workflows, test code, and follower policy.
+Only the jobs, receipts, host receipts, evidence and reconciliation records
+under `followers/` are excluded. Each run's summary links the original job's
+run. Missing evidence or a missing artifact for a pending GitHub runtime job
+schedules fresh validation. The current ledger verifier runs on every update.
+Receipt creation remains conditional. The installed Grease probe and its build
 stamp must match the resolved source. Existing build stamps and resolved checkout
 and submodule revisions are uploaded as `workbench-provenance`, together with
 the separate source trigger and test head. Dependency revisions are observed at

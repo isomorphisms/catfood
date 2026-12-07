@@ -1,0 +1,17 @@
+schema	aici-follower-receipt-v1
+job_id	catfood-2be90ca6a9b0-container-x86_64
+repository	isomorphisms/catfood
+trigger_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+follower_platform	container-x86_64
+follower_arch	x86_64
+acceptance_kind	runtime
+result	pass
+attempt_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+os_runtime	Debian GNU/Linux 13.7; Linux 6.18.64 x86_64; dash
+build_command	-
+test_command	sh followers/accept-x86.sh container
+artifact	-
+artifact_sha256	-
+evidence_url	-
+recorded_at	2026-12-07T18:14:47Z
+note	Clean detached historical trigger. The declared entrypoint, target, Android delivery fixture and container selector completed with exit 0. Original follower job recovered from eaf9c39d124c65b71ad37dc519e61366d1e1c1d6. No physical-device or Gopeed application execution.

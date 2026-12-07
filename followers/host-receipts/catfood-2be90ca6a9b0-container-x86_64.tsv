@@ -1,0 +1,19 @@
+schema	catfood-host-receipt-v1
+job_id	catfood-2be90ca6a9b0-container-x86_64
+repository	isomorphisms/catfood
+host_target	container-x86_64
+observed_os	Linux
+observed_release	Debian-13.7
+observed_architecture	x86_64
+observed_abi	x86_64-linux-gnu
+observed_libc	glibc-2.41
+runtime_identity	container-runtime
+cpu_identity	AMD EPYC 9V74 80-Core Processor
+observed_account	agent
+observed_hostname	d80c44e384a9
+storage_identity	tmpfs:/tmp
+source_revision	2be90ca6a9b04b660d34f934874ed898fa1dd200
+evidence_kind	runtime
+qualification_state	current
+observation_kind	live
+artifact_available_until	not-applicable

@@ -2,6 +2,7 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+client_root=${1:-"$root"}
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT HUP INT TERM
 
@@ -36,7 +37,7 @@ chmod 0755 "$fake_bin/curl" "$fake_bin/jq"
 PATH="$fake_bin:$PATH" \
 CATFOOD_PKG_LOG="$pkg_log" \
 CATFOOD_ROOT="$workspace" \
-    sh "$root/android/install-local-clients.sh" >/dev/null
+    sh "$client_root/android/install-local-clients.sh" >/dev/null
 
 test -x "$workspace/bin/gopeed"
 test -L "$workspace/bin/gdl"
@@ -63,7 +64,7 @@ chmod 0755 "$workspace/bin/gdl"
 if PATH="$fake_bin:$PATH" \
    CATFOOD_PKG_LOG="$pkg_log" \
    CATFOOD_ROOT="$workspace" \
-       sh "$root/android/install-local-clients.sh" >/dev/null 2>&1; then
+       sh "$client_root/android/install-local-clients.sh" >/dev/null 2>&1; then
     printf '%s\n' 'Android local-client feed overwrote an unrelated gdl command' >&2
     exit 1
 fi

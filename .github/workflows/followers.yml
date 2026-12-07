@@ -5,10 +5,21 @@ on:
   pull_request:
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
+  scope:
+    uses: ./.github/workflows/workbench-scope.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflow_file: followers.yml
+      validation_job: full-workbench
   follower-reconciliation:
+    outputs:
+      trigger: ${{ steps.reconcile.outputs.trigger }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,14 +40,13 @@ jobs:
         env:
           ICK: ${{ steps.ick.outputs.compiler }}
         run: |
-          printf 'CATFOOD_ROOT=%s/cat-food\nCATFOOD_PREFIX=%s/prefix\nCATFOOD_CACHE=%s/cache\n' \
-            "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
           "$ICK" -fno-link-libatomic -std=c17 -Wall -Wextra -Werror -pedantic -O2 \
             -o "$RUNNER_TEMP/aici-followers" _ai-ci/src/aici_followers.c
       - name: Prove inference and receipt transitions
         shell: sh
         run: sh tests/followers.sh "$RUNNER_TEMP/aici-followers"
       - name: Reconcile the current source trigger
+        id: reconcile
         shell: sh
         env:
           AICI_FOLLOWERS: ${{ runner.temp }}/aici-followers
@@ -58,11 +68,31 @@ jobs:
           # Include older exact obligations retained because their targets were unaffected.
           sh followers/manage.sh pending
           sh followers/stale.sh
-      - name: Provision one exact-source workbench for current-head acceptance
+          printf 'trigger=%s\n' "$trigger" >> "$GITHUB_OUTPUT"
+  full-workbench:
+    needs: [scope, follower-reconciliation]
+    if: needs.scope.outputs.run == 'true'
+    concurrency:
+      group: full-workbench-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set fresh workbench paths
         shell: sh
         run: |
-          source_trigger=$(sh followers/manage.sh latest)
-          trigger=$(sh followers/manage.sh resolve "$source_trigger")
+          printf 'CATFOOD_ROOT=%s/cat-food\nCATFOOD_PREFIX=%s/prefix\nCATFOOD_CACHE=%s/cache\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Provision one exact-source workbench for current-head acceptance
+        shell: sh
+        env:
+          trigger: ${{ needs.follower-reconciliation.outputs.trigger }}
+        run: |
+          git cat-file -e "$trigger^{commit}" 2>/dev/null || git fetch --no-tags origin "$trigger"
           # Current tests may change independently, but delivered implementation
           # must be identical to the exact source named by the follower receipt.
           test "$(sh followers/manage.sh resolve "$(git rev-parse HEAD)")" = "$trigger"
@@ -98,6 +128,12 @@ jobs:
         env:
           CATFOOD_TEST_STAGE_ONE: ${{ runner.temp }}/cat-food/bin/grease
         run: sh tests/repository-identities.sh
+      - name: Exercise Ish acceptance sequencing with the installed Grease runtime
+        shell: sh
+        # Fixed Actions shell launches Grease; all fixture logic is Grease.
+        run: |
+          export PATH="$RUNNER_TEMP/cat-food/bin:$PATH"
+          grease tests/ish-acceptance-fixtures.grease "$GITHUB_WORKSPACE"
       - name: Exercise keyless az through the installed Grease command path
         # The shell field cannot use runner context. The fixed runner shell
         # only launches Grease; Grease still executes the acceptance program.

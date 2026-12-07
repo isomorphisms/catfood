@@ -1,0 +1,39 @@
+name: Workbench validation source
+on:
+  workflow_call:
+    inputs:
+      workflow_file:
+        required: true
+        type: string
+      validation_job:
+        required: true
+        type: string
+    outputs:
+      cancel_previous:
+        value: ${{ jobs.scope.outputs.cancel_previous }}
+      run:
+        value: ${{ jobs.scope.outputs.run }}
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      cancel_previous: ${{ steps.scope.outputs.cancel_previous }}
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        shell: sh
+        env:
+          PREVIOUS: ${{ github.event.before }}
+          COMPARE_PUSH: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          VALIDATION_JOB: ${{ inputs.validation_job }}
+          WORKFLOW_FILE: ${{ inputs.workflow_file }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh ci/workbench-run.sh >> "$GITHUB_OUTPUT"

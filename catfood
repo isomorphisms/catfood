@@ -8,12 +8,15 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 usage() {
     cat <<'EOF'
 usage: ./catfood [--target]
+       ./catfood workspace-idric doctor|install ABSOLUTE_WORKSPACE [ARCHIVE]
        ./catfood help [tool]
+       ./catfood doctor github
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
-       ./catfood plan-android-build APPLICATION_CONTRACT phone|c67 SOURCE_SHA
+       ./catfood plan-android-build APPLICATION_CONTRACT phone|c67 SOURCE_SHA [device-specific|universal]
        ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY
+       ./catfood quiet plan phone|c67 [safe|attention|aggressive]
        ./catfood inspect|record|compare|packages|report
 
 Feed the selected Cat Food target.
@@ -33,6 +36,10 @@ Compatibility targets:
 Help:
   ./catfood help          list every Cat Food tool
   ./catfood help TOOL     show that tool's Cat Food reference
+
+Installable Android APKs:
+  acquire-android-apk runs on the workbench and requires Grease, Ithon, GNU readelf
+  and the Android signing verifier. It reports the verified APK path on success.
 
 Local checkout lookup:
   ./catfood where         list verified local checkouts as: TOOL<TAB>ROLE<TAB>PATH
@@ -417,6 +424,23 @@ register_checkout() {
 
 show_target=0
 case ${1:-} in
+    doctor)
+        [ "$#" -eq 2 ] && [ "$2" = github ] || { usage >&2; exit 2; }
+        if ! command -v gh >/dev/null 2>&1; then
+            printf '%s\n' 'GitHub CLI missing'
+            exit 127
+        fi
+        if ! GH_PROMPT_DISABLED=1 gh auth status --hostname github.com >/dev/null 2>&1; then
+            printf '%s\n' 'GitHub CLI authentication unavailable for github.com'
+            exit 1
+        fi
+        printf '%s\n' 'GitHub CLI ready for github.com'
+        exit 0
+        ;;
+    workspace-idric)
+        shift
+        exec sh "$root/workspace/idric.sh" "$@"
+        ;;
     ensure-grease)
         [ "$#" -eq 1 ] || exit 2
         exec sh "$root/android/ensure-grease.sh"
@@ -444,12 +468,30 @@ case ${1:-} in
         register_checkout "$2" "$3" "$4"
         exit $?
         ;;
-    plan-android-build)
-        if [ "$#" -ne 4 ]; then
+    quiet)
+        if [ "$#" -lt 3 ] || [ "$#" -gt 4 ] || [ "$2" != plan ]; then
             usage >&2
             exit 2
         fi
-        exec sh "$root/android/plan-build.sh" "$2" "$3" "$4"
+        case "$3" in phone|c67) ;; *) printf 'quiet plan requires phone or c67\n' >&2; exit 2 ;; esac
+        case ${4-attention} in
+            safe|attention|aggressive) ;;
+            *) printf 'unknown first-run policy tier\n' >&2; exit 2 ;;
+        esac
+        awk -F '\t' -v selected="${4-attention}" '
+            BEGIN { rank["safe"]=1; rank["attention"]=2; rank["aggressive"]=3 }
+            NR == 1 { print; next }
+            !($2 in rank) { exit 2 }
+            rank[$2] <= rank[selected] { print }
+        ' "$root/android/miro-first-run-policy.tsv"
+        exit $?
+        ;;
+    plan-android-build)
+        if [ "$#" -ne 4 ] && [ "$#" -ne 5 ]; then
+            usage >&2
+            exit 2
+        fi
+        exec sh "$root/android/plan-build.sh" "$2" "$3" "$4" "${5:-device-specific}"
         ;;
     acquire-android-apk)
         if [ "$#" -ne 6 ]; then

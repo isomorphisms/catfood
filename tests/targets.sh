@@ -72,3 +72,30 @@ if sh "$root/android/record-c67-runtime.sh" >"$temporary/digest.out" 2>&1; then
     printf '%s\n' 'C67 runtime observation accepted a changed executable' >&2; exit 1
 fi
 grep -F 'runtime executable differs from its installation receipt' "$temporary/digest.out" >/dev/null
+
+# Query the checked-in MIRO policy without an Android user, package manager or settings service.
+for target in phone c67; do
+    for tier in safe attention aggressive; do
+        "$root/catfood" quiet plan "$target" "$tier" > "$temporary/$target-$tier.tsv"
+    done
+    "$root/catfood" quiet plan "$target" > "$temporary/default-plan.tsv"
+    cmp "$temporary/default-plan.tsv" "$temporary/$target-attention.tsv"
+done
+for tier in safe attention aggressive; do
+    plan=$temporary/c67-$tier.tsv
+    cmp "$temporary/phone-$tier.tsv" "$plan"
+    awk -F '\t' '
+        NR == 1 { next }
+        NF != 4 || seen[$3]++ { exit 1 }
+        $3 == "com.amazon.mShop.android.shopping" && $4 == "preserve" { protected=1 }
+        $1 == "setting" && $4 == 0 { settings++ }
+        $1 == "service" && $3 == "notification/do-not-disturb" && $4 == "enabled" { dnd=1 }
+        END { if (!protected || settings != 4 || !dnd) exit 1 }
+    ' "$plan"
+done
+for package in us.sliide.harp com.particlenews.newsbreak com.huub.flamingo; do
+    if grep -F "$package" "$temporary/c67-safe.tsv" >/dev/null; then exit 1; fi
+    grep -Fx "package	attention	$package	uninstall-for-user" "$temporary/c67-attention.tsv" >/dev/null
+done
+if "$root/catfood" quiet plan tablet || "$root/catfood" quiet plan c67 other; then exit 1; fi
+printf '%s\n' 'MIRO first-run policy tier and protected-package checks pass'

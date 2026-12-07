@@ -11,6 +11,7 @@ on:
       - repository-aliases.tsv
       - tests/repository-identities.sh
       - catfood
+      - android/check-apk-native.pi
       - android/acquire-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
@@ -25,6 +26,7 @@ on:
       - repository-aliases.tsv
       - tests/repository-identities.sh
       - catfood
+      - android/check-apk-native.pi
       - android/acquire-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
@@ -73,10 +75,17 @@ jobs:
         run: |
           observed=$("$CATFOOD_TEST_STAGE_ONE" -c 'false ∨ echo canonical-grease')
           test "$observed" = canonical-grease
+      - name: Acquire the Cat Food Ithon host frontend
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: dilapidated-shed/ithon
+          ref: 9d530f4ad51f5b0a09c3e74dbe45cac5bb6d52d3
+          path: .ithon
+          persist-credentials: false
       - name: Exercise APK delivery selection and byte verification
         shell: sh
         run: |
-          PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$PATH"
+          PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$GITHUB_WORKSPACE/.ithon:$PATH"
           export PATH
           "$CATFOOD_TEST_STAGE_ONE" tests/android-apk-acquisition.grease
       - name: Exercise positive transfers and hostile origins with Grease
