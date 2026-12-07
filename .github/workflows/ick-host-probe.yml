@@ -1,0 +1,94 @@
+name: Cat Food hosted ICK consumer
+on:
+  pull_request:
+    paths:
+      - 'ci/ick-host-probe.c'
+      - '.github/workflows/ick-host-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ICK_SOURCE: b52d9acce9c71cd8e84494ffa28c03a973a39011
+    steps:
+      - name: Check out the Cat Food source under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out the producer that built its native compiler and runtimes
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/ick
+          ref: ${{ env.ICK_SOURCE }}
+          submodules: true
+          path: .ick-producer
+          persist-credentials: false
+      - name: Build the exact producer on the disposable runner
+        shell: sh
+        run: |
+          set -eu
+          test "$(git -C .ick-producer rev-parse HEAD)" = "$ICK_SOURCE"
+          sudo apt-get update
+          sudo apt-get install -y build-essential flex bison texinfo libgmp-dev libmpfr-dev libmpc-dev strace
+          make -C .ick-producer -f qualification/native-polar/Makefile BUILD_ROOT="$RUNNER_TEMP/ick-native" build
+      - name: Observe the Cat Food compile, link and execution
+        shell: sh
+        run: |
+          set -eu
+          stage="$RUNNER_TEMP/ick-native/stage"
+          observation="$RUNNER_TEMP/catfood-ick-observation"
+          mkdir "$observation"
+          driver="$stage/bin/gcc"
+          frontend=$(realpath -e "$("$driver" -print-prog-name=cc1)")
+          case "$frontend" in "$stage"/*) ;; *) exit 1 ;; esac
+          sha256sum "$driver" "$frontend" > "$observation/compiler.sha256"
+          for file in libgcc.a libgcc_s_asneeded.so libatomic_asneeded.so; do
+            path=$(realpath -e "$("$driver" -print-file-name="$file")")
+            case "$path" in "$stage"/*) ;; *) echo "outside ICK stage: $path" >&2; exit 1 ;; esac
+            sha256sum "$path" >> "$observation/compiler-runtime.sha256"
+          done
+          # The producer compares installed libgcc and libatomic against its own object tree.
+          (cd .ick-producer && sha256sum -c "$RUNNER_TEMP/ick-native/ick-runtime.sha256")
+          cp "$RUNNER_TEMP/ick-native/ick-runtime.sha256" "$observation/"
+          strace -ff -e trace=execve -s 4096 -o "$observation/process" \
+            "$driver" -std=c17 -Wall -Wextra -Werror -pedantic -O2 ci/ick-host-probe.c \
+            -Wl,-Map,"$observation/link.map" -o "$observation/probe"
+          grep -hF "execve(\"$frontend\"," "$observation"/process.* | grep -E '= 0$'
+          # Bind linker-selected libgcc to the owned installation. Keep Ubuntu libc and
+          # native startup inputs inspectable in the complete map and trace.
+          sed -n 's/^LOAD //p' "$observation/link.map" > "$observation/link-inputs"
+          found=0
+          while IFS= read -r input; do
+            case "${input##*/}" in libgcc*.a|libgcc*.so*|libatomic*.a|libatomic*.so*)
+              path=$(realpath -e "$input")
+              case "$path" in "$stage"/*) ;; *) echo "unowned linker input: $path" >&2; exit 1 ;; esac
+              if [ "${path##*/}" = libgcc.a ]; then found=1; fi
+              sha256sum "$path" >> "$observation/linked-runtime.sha256" ;;
+            esac
+          done < "$observation/link-inputs"
+          test "$found" -eq 1
+          readelf -hW "$observation/probe" > "$observation/elf.txt"
+          grep -E 'Class: +ELF64' "$observation/elf.txt"
+          grep -E 'Machine: +Advanced Micro Devices X86-64' "$observation/elf.txt"
+          entries=$(find . -mindepth 1 -maxdepth 1 -printf '.' | wc -c)
+          readme_bytes=$(wc -c < README.md)
+          os_bytes=$(head -n 1 /etc/os-release | wc -c)
+          printf 'catfood-ick-host-probe\tPASS\tentries=%d\treadme_bytes=%d\tos_release_first_line_bytes=%d\n' \
+            "$((entries + 2))" "$readme_bytes" "$os_bytes" > "$observation/expected"
+          "$observation/probe" > "$observation/actual"
+          cmp "$observation/expected" "$observation/actual"
+          mkdir "$observation/no-readme"
+          if (cd "$observation/no-readme" && ../probe) > "$observation/reject.out" 2>&1; then exit 1; fi
+          grep -F 'stat README.md' "$observation/reject.out"
+          sha256sum ci/ick-host-probe.c "$observation/probe" > "$observation/probe.sha256"
+          printf 'catfood\t%s\nick\t%s\nos\t%s\n' "$(git rev-parse HEAD)" "$ICK_SOURCE" "$(uname -srm)" > "$observation/source.tsv"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: catfood-owned-ick-consumer-${{ github.run_id }}
+          path: ${{ runner.temp }}/catfood-ick-observation
+          if-no-files-found: warn
