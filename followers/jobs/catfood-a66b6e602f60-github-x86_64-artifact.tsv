@@ -15,11 +15,11 @@ required	yes
 action	Carry forward the unfinished generic inventory artifact obligations from catfood-22ff3eeaab58-github-x86_64-artifact and catfood-233a9a88d838-github-x86_64-artifact via catfood-75412656fa22-github-x86_64-artifact; validate the exact current source inventory artifact identity, hash, metadata, extraction and install contract, plus the cloud-storage helper bundle admission required by issue 117.
 acceptance_kind	artifact
 acceptance_action	validate exact published artifact identity, hash, metadata, extraction, and install contract
-state	blocked
+state	superseded
 last_attempt_commit	-
 blocker	Exact NDK bundles exist; package digest admission and install contract remain issue 117
 evidence	-
 depends_on	-
 reason	android-artifact-and-device; preserves the generic inventory artifact obligation from catfood-75412656fa22-github-x86_64-artifact
-superseded_by	-
+superseded_by	catfood-fd58321d80d9-github-x86_64-artifact
 follow_policy	exact

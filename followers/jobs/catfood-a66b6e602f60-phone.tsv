@@ -15,11 +15,11 @@ required	yes
 action	follower target for Cat Food commit a66b6e602f60820f61a5ff443a16ea102ab8aced on phone; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	physical-device
 acceptance_action	./catfood && sh android/check.sh gaps phone
-state	blocked
+state	superseded
 last_attempt_commit	-
 blocker	Legacy ARMv7 phone target is not C67; qualified delivery and physical acceptance remain required
 evidence	-
 depends_on	-
 reason	android-artifact-and-device; carries unfinished physical acceptance from catfood-75412656fa22-phone without changing its legacy ARMv7 target into C67
-superseded_by	-
+superseded_by	catfood-fd58321d80d9-phone
 follow_policy	exact
