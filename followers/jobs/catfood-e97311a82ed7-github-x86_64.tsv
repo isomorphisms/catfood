@@ -15,11 +15,11 @@ required	yes
 action	follower target for Cat Food commit e97311a82ed7affa023d33198e07fc758339d33e on github-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	runtime
 acceptance_action	sh followers/accept-x86.sh github
-state	superseded
-last_attempt_commit	-
+state	accepted
+last_attempt_commit	e97311a82ed7affa023d33198e07fc758339d33e
 blocker	-
-evidence	-
+evidence	catfood-e97311a82ed7-github-x86_64.tsv
 depends_on	-
 reason	github-only
-superseded_by	catfood-939bed1328e1-github-x86_64
+superseded_by	-
 follow_policy	exact
