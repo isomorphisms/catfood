@@ -103,15 +103,26 @@ jobs:
           readelf -hW "$observation/probe" > "$observation/elf.txt"
           grep -E 'Class: +ELF64' "$observation/elf.txt"
           grep -E 'Machine: +Advanced Micro Devices X86-64' "$observation/elf.txt"
+          readelf -dW "$observation/probe" > "$observation/dynamic.txt"
+          runtime_path="$stage/lib64:$stage/lib"
+          LD_LIBRARY_PATH="$runtime_path" ldd "$observation/probe" > "$observation/loader.txt"
+          if grep -F 'not found' "$observation/loader.txt"; then exit 1; fi
+          awk '$1 ~ /^lib(gcc_s|atomic)\.so/ {print $3}' "$observation/loader.txt" > "$observation/dynamic-runtimes"
+          while IFS= read -r runtime; do
+            path=$(realpath -e "$runtime")
+            case "$path" in "$stage"/*) ;; *) echo "unowned runtime dependency: $path" >&2; exit 1 ;; esac
+            sha256sum "$path" >> "$observation/loaded-runtime.sha256"
+          done < "$observation/dynamic-runtimes"
           entries=$(find . -mindepth 1 -maxdepth 1 -printf '.' | wc -c)
           readme_bytes=$(wc -c < README.md)
           os_bytes=$(head -n 1 /etc/os-release | wc -c)
           printf 'catfood-ick-host-probe\tPASS\tentries=%d\treadme_bytes=%d\tos_release_first_line_bytes=%d\n' \
             "$((entries + 2))" "$readme_bytes" "$os_bytes" > "$observation/expected"
-          "$observation/probe" > "$observation/actual"
+          LD_LIBRARY_PATH="$runtime_path" LD_DEBUG=libs "$observation/probe" \
+            > "$observation/actual" 2> "$observation/loader-execution.log"
           cmp "$observation/expected" "$observation/actual"
           mkdir "$observation/no-readme"
-          if (cd "$observation/no-readme" && ../probe) > "$observation/reject.out" 2>&1; then exit 1; fi
+          if (cd "$observation/no-readme" && LD_LIBRARY_PATH="$runtime_path" ../probe) > "$observation/reject.out" 2>&1; then exit 1; fi
           grep -F 'stat README.md' "$observation/reject.out"
           sha256sum ci/ick-host-probe.c "$observation/probe" > "$observation/probe.sha256"
           printf 'catfood\t%s\nick\t%s\nos\t%s\n' "$(git rev-parse HEAD)" "$ICK_SOURCE" "$(uname -srm)" > "$observation/source.tsv"
