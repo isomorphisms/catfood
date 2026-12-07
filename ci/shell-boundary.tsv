@@ -2,12 +2,24 @@ path	layer	runner	reason
 catfood	stage-zero	sh	Fresh hosts and Android runtime targets have no Grease yet
 bootstrap.sh	stage-zero	sh	Fetches Grease before Grease can run on source workbenches
 ci/repositories.sh	stage-zero	sh	Shared repository identity checks before Grease is available
+ci/source-closure.sh	stage-zero	sh	Exact source acquisition before compilers or Grease can be assumed
+tests/source-closure.sh	test	sh	Real Git stage-zero immutable acquisition and rejecting controls
 tests/repository-identities.sh	test	sh	Offline stage-zero checkout identity and update fixtures
 check-manifest.sh	stage-zero	sh	Validates the workbench feed before workspace mutation
 provision.sh	stage-zero	sh	Dispatches runtime-only Android delivery before host provisioning
 install-binaries.sh	stage-zero	sh	Installs verified prebuilt jq and Miller binaries before consumers need them
 install-lua.sh	stage-zero	sh	Establishes the packaged Lua runtime before Grease can be assumed
 android/check.sh	stage-zero	sh	Validates total Android inventory coverage and package metadata
+android/target.sh	stage-zero	sh	Identity is checked before Grease delivery
+android/ensure-grease.sh	stage-zero	sh	Establish verified native Grease before any Grease procedure
+android/ensure-transfer-support.sh	stage-zero	sh	Acquire explicitly declared commodity Termux runtimes before Grease
+android/verify-grease-package.sh	stage-zero	sh	Verify pinned native payload before installation or execution
+android/record-c67-runtime.sh	stage-zero	sh	Records the exact delivered runtime probe
+android/acquire-apk.grease	grease	grease	Checks downloaded APK bytes on a release delivery workbench
+tests/android-apk-acquisition.grease	test	grease	Exercises reviewed index selection and handoff of the exact downloaded APK
+tests/c67-delivery.sh	test	sh	Stage-zero shared-artifact and device-bound receipt probes
+tests/android-properties.sh	test	sh	Synthetic Android properties for bootstrap tests only
+tests/target-mutations.sh	test	sh	Known-bad classification and receipt mutants
 android/install.sh	stage-zero	sh	Installs verified Android runtime packages without a compiler
 android/bootstrap-crawlspace.sh	stage-zero	sh	Starts the delivered Crawl Space shell daemon without device compilation
 android/install-crawlspace-bootstrap.sh	stage-zero	sh	Installs the stable post-reboot Crawl Space helper
@@ -28,3 +40,13 @@ gopeed.ysh	grease	ysh	User-facing Gopeed REST client after the Grease bootstrap
 fdroid-deploy.ysh	grease	ysh	F-Droid publication command
 fdroid-check-deployed.ysh	grease	ysh	F-Droid publication status command
 tests/ib-handoff.sh	test	sh	Pre-Grease checkout registration, lookup, and bounded IB handoff fixtures
+device-state.sh	stage-zero	sh	Inventory is available before Grease delivery
+android/preserve-shizuku.sh	stage-zero	sh	Preserves exports before Android runtime mutation
+tests/device-state.sh	test	sh	Stage-zero inventory regression fixtures
+tests/shizuku-state.sh	test	sh	Stage-zero snapshot corruption and precedence fixtures
+android/acceptance/reddit-installed.sh	test	sh	Inherited installed-runtime acceptance procedure pending Kitchen migration
+tests/android-reddit-artifact.sh	test	sh	Published-artifact verifier inherited from retired generation
+followers/manage.sh	stage-zero	sh	Follower receipt admission and reconciliation precede Grease workbench provisioning
+tests/followers.sh	test	sh	Offline pre-provisioning follower and host-cell refusal fixtures
+commands/cloud-storage.grease	grease	grease	Registers Drive commands against the verified producer and its parser mode
+tests/cloud-storage-delivery.grease	test	grease	Checks host dispatch and nested calls against immutable producer inputs

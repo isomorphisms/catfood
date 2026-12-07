@@ -1,12 +1,24 @@
 #!/usr/bin/env grease
 set -eu
-workspace=${CATFOOD_ROOT:-/opt}
-runner=${CATFOOD_GREASE:-$workspace/bin/grease}
+workspace=$(printenv CATFOOD_ROOT || true)
+if test -z "$workspace"; then workspace=/opt; fi
+runner=$(printenv CATFOOD_GREASE || true)
+if test -z "$runner"; then runner=$workspace/bin/grease; fi
 repository=$workspace/cloud-storage-api
 fail() { printf 'Cat Food cloud storage: %s\n' "$*" >&2; exit 2; }
 case $workspace in /*) ;; *) fail 'workbench root must be absolute' ;; esac
 case $runner in /*) ;; *) fail 'declared Grease runtime must be absolute' ;; esac
 name=$(basename -- "$0")
+dispatcher=$(readlink -f -- "$0")
+# Producer commands pass a script path to GREASE when invoking one another.
+if test "$name" = cloud-storage.grease; then
+    test "$#" -ge 1 || fail 'nested cloud command path is missing'
+    nested=$1
+    shift
+    parent=$(dirname -- "$nested")
+    test "$parent" = "$repository/commands" || fail 'nested command is outside the declared producer'
+    name=$(basename -- "$nested" .grease)
+fi
 case $name in
  google-drive-api|google-drive-auth|google-drive-files|google-drive-download|google-drive-zip-inventory|google-drive-copy-tree|sdf-mailbox-stream-upload) file=$name.grease ;;
  google-drive-unzip) file=google-drive-unzip.ysh ;;
@@ -17,4 +29,6 @@ test -d "$repository/.git" || fail 'declared cloud-storage workbench checkout is
 origin=$(git -C "$repository" remote get-url origin)
 test "$origin" = https://github.com/dilapidated-shed/cloud-storage-api.git || fail 'cloud-storage origin differs from inventory'
 test -f "$repository/commands/$file" || fail 'selected command is absent from this source generation'
-exec "$runner" "$repository/commands/$file" "$@"
+# The producer qualifies this syntax under Grease's OSH parser. Keep that
+# parser for nested commands as well as the registered entry point.
+exec env GREASE="$dispatcher" "$runner" +O ysh:all "$repository/commands/$file" "$@"

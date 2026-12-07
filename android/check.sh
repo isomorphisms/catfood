@@ -2,9 +2,38 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+. "$root/android/target.sh"
+. "$root/android/content.sh"
 tools=${CATFOOD_TOOLS:-"$root/tools.tsv"}
 delivery=${CATFOOD_ANDROID_DELIVERY:-"$root/android/delivery.tsv"}
 packages=${CATFOOD_ANDROID_PACKAGES:-"$root/android/packages.tsv"}
+restrictions=${CATFOOD_ANDROID_RESTRICTIONS:-"$root/android/package-restrictions.tsv"}
+awk -F '\t' '
+    /^[[:space:]]*($|#)/ {next}
+    NF != 4 || seen[$1]++ || $1 !~ /^[[:alnum:]_.-]+$/ ||
+        $2 !~ /^(phone|c67|tablet)(,(phone|c67|tablet))*$/ || $3 == "" || $4 == "" {exit 1}
+' "$restrictions" || { printf '%s\n' 'invalid Android package restrictions' >&2; exit 1; }
+
+# Producer policy is independent of publication and physical acceptance.
+awk -F '\t' '
+    FNR == 1 {next}
+    FILENAME == ARGV[1] {
+        if (NF != 4 || seen[$1]++) exit 1
+        if (($1 == "phone" && $2 == "MIRO_A1" && $3 == "armeabi-v7a" && $4 == "primary") ||
+            ($1 == "c67" && $2 == "MIRO_C67" && $3 == "arm64-v8a" && $4 == "paired")) {
+            abi[$2]=$3; priority[$2]=$4; count++; next
+        }
+        exit 1
+    }
+    FILENAME == ARGV[2] {
+        if (NF != 7 || !($1 in abi) || abi[$1] != $2 || priority[$1] != $5 || conversation[$1]++) exit 1
+        conversations++
+    }
+    END {if (count != 2 || conversations != 2) exit 1}
+' "$root/android/application-targets.tsv" "$root/android/conversation-targets.tsv" || {
+    printf '%s\n' 'A1-primary/C67-paired producer policy mismatch' >&2
+    exit 1
+}
 
 for file in "$tools" "$delivery" "$packages"; do
     [ -f "$file" ] || {
@@ -30,6 +59,7 @@ function split_dependencies(value, owner, target,    count, i, values) {
             continue
         }
         dependency[owner SUBSEP values[i]] = target
+        reaches[owner SUBSEP values[i]] = 1
         depended_on[values[i]] = 1
     }
 }
@@ -52,6 +82,10 @@ BEGIN {
 
 FILENAME == packages {
     if ($0 ~ /^[[:space:]]*($|#)/) next
+    if (package_row_seen[$0]++) {
+        fail(packages ":" FNR ": duplicate package row")
+        next
+    }
     if (NF != 18) {
         fail(packages ":" FNR ": expected 18 tab-separated fields, found " NF)
         next
@@ -61,8 +95,8 @@ FILENAME == packages {
     jni_property=$14; install_requires=$15; termux_packages=$16; runtime_requires=$17; package_requires=$18
 
     if (id !~ /^[[:alnum:]_.-]+$/) fail(packages ":" FNR ": unsafe package id: " id)
-    if (target != "phone" && target != "tablet") fail(packages ":" FNR ": invalid target: " target)
-    if ((target == "phone" && abi != "armeabi-v7a") || (target == "tablet" && abi != "arm64-v8a"))
+    if (target != "armeabi-v7a" && target != "arm64-v8a") fail(packages ":" FNR ": invalid target: " target)
+    if (target != abi)
         fail(packages ":" FNR ": ABI does not match target: " target " / " abi)
     if (mode != "archive" && mode != "file" && mode != "dex-jni") fail(packages ":" FNR ": invalid mode: " mode)
     if (source !~ /^[[:alnum:]_.-]+\/[[:alnum:]_.-]+$/) fail(packages ":" FNR ": source must be owner/repository: " source)
@@ -143,7 +177,7 @@ FILENAME == delivery {
         fail(delivery ":" FNR ": invalid role for " name ": " role)
 
     for (column = 3; column <= 4; column++) {
-        target = (column == 3 ? "phone" : "tablet")
+        target = (column == 3 ? "armeabi-v7a" : "arm64-v8a")
         disposition = $column
         if (role == "host" || role == "reference") {
             if (disposition != "n/a") fail(delivery ":" FNR ": " role " entry " name " must be n/a for " target)
@@ -179,6 +213,16 @@ END {
         if (!direct_reference[id] && !depended_on[id]) fail(packages ": orphan package is not reachable from delivery.tsv: " id)
         if (package_commands[id] < 1) fail(packages ": package has no command rows: " id)
     }
+    # Validate the complete selected package graph.  The dependency rows have
+    # already been checked for missing and cross-lane nodes; transitive closure
+    # now rejects every cycle length rather than only direct self-reference.
+    for (middle in package_seen)
+        for (from in package_seen)
+            if (reaches[from SUBSEP middle])
+                for (to in package_seen)
+                    if (reaches[middle SUBSEP to]) reaches[from SUBSEP to] = 1
+    for (id in package_seen)
+        if (reaches[id SUBSEP id]) fail(packages ": package dependency cycle reaches " id)
     exit failed
 }
 ' "$packages" "$tools" "$delivery"
@@ -192,7 +236,7 @@ check_receipt() {
         exit 1
     }
 
-    awk -v packages="$packages" -v receipt="$receipt" '
+    awk -v packages="$packages" -v receipt="$receipt" -v expected_target="${2:-}" -v expected_device="${3:-}" '
     function fail(message) {
         print receipt ": " message > "/dev/stderr"
         failed = 1
@@ -260,14 +304,16 @@ check_receipt() {
     END {
         require_field("schema")
         require_field("package")
-        if (value["schema"] != "catfood-android-evidence-v1")
+        if (value["schema"] != "catfood-android-evidence-v2" &&
+            value["schema"] != "catfood-android-evidence-v3" &&
+            value["schema"] != "catfood-android-evidence-v4")
             fail("unsupported schema: " value["schema"])
 
         package = value["package"]
         if (!(package in package_seen)) {
             fail("package is not declared in packages.tsv: " package)
         } else {
-            require_identity("target", package_target[package])
+            require_identity("package_lane", package_target[package])
             require_identity("abi", package_abi[package])
             require_identity("mode", package_mode[package])
             require_identity("source", package_source[package])
@@ -305,8 +351,46 @@ check_receipt() {
             value["runtime_result"] != "PASS")
             fail("emulator/physical-device PASS requires runtime PASS")
 
+        split("target device_target device_class device_id device_product device_model device_fingerprint", device_fields, / /)
+        for (i in device_fields) require_field(device_fields[i])
+        t=value["target"]
+        if (t != "phone" && t != "c67" && t != "tablet") fail("invalid physical target")
+        if (value["device_target"] != t) fail("target/device_target mismatch")
+        if (value["device_class"] != (t == "tablet" ? "tablet" : "phone")) fail("device class mismatch")
+        if (value["abi"] != (t == "phone" ? "armeabi-v7a" : "arm64-v8a")) fail("target/ABI mismatch")
+        if (value["device_id"] !~ /^[[:alnum:]_.-]+$/ || value["device_id"] == "-") fail("invalid device_id")
+        if (expected_target != "" && t != expected_target) fail("receipt belongs to another target")
+        if (expected_device != "" && value["device_id"] != expected_device) fail("receipt belongs to another device instance")
+        if (value["device_fingerprint"] == "" ||
+            (value["physical_device_result"] == "PASS" && value["device_fingerprint"] == "-"))
+            fail("physical acceptance requires a device fingerprint")
+
+        if (value["schema"] == "catfood-android-evidence-v3" ||
+            value["schema"] == "catfood-android-evidence-v4") {
+            if (value["device_fingerprint"] == "-") fail("current installation requires a firmware fingerprint")
+            split("content_sha256 launcher_sha256 dependency_sha256 profile_sha256 installation_procedure_sha256", bindings, / /)
+            for (i in bindings) {
+                require_field(bindings[i]); allowed[bindings[i]]=1
+                if (length(value[bindings[i]]) != 64 || value[bindings[i]] ~ /[^0-9a-f]/) fail("invalid byte binding: " bindings[i])
+            }
+            require_field("evidence_scope"); allowed["evidence_scope"]=1
+            require_field("executor_path"); allowed["executor_path"]=1
+            if (value["evidence_scope"] != "synthetic" && value["evidence_scope"] != "physical-observation") fail("invalid evidence scope")
+        }
+        if (value["schema"] == "catfood-android-evidence-v3") {
+            require_field("plan_sha256"); allowed["plan_sha256"]=1
+            if (length(value["plan_sha256"]) != 64 || value["plan_sha256"] ~ /[^0-9a-f]/) fail("invalid byte binding: plan_sha256")
+        }
+        if (value["schema"] == "catfood-android-evidence-v4") {
+            split("approved_material_sha256 package_obligation_sha256", obligation_bindings, / /)
+            for (i in obligation_bindings) {
+                require_field(obligation_bindings[i]); allowed[obligation_bindings[i]]=1
+                if (length(value[obligation_bindings[i]]) != 64 || value[obligation_bindings[i]] ~ /[^0-9a-f]/) fail("invalid obligation binding: " obligation_bindings[i])
+            }
+        }
+
         allowed["schema"] = allowed["package"] = 1
-        split("target abi mode source source_ref package_ref url sha256 termux_packages runtime_requires package_requires", identity, / /)
+        split("target package_lane device_target device_class device_id device_product device_model device_fingerprint abi mode source source_ref package_ref url sha256 termux_packages runtime_requires package_requires", identity, / /)
         for (i in identity) allowed[identity[i]] = 1
         split("build package publication installation launch runtime emulator physical_device", stages, / /)
         for (i in stages) {
@@ -316,7 +400,45 @@ check_receipt() {
         for (name in value) if (!(name in allowed)) fail("unknown field: " name)
         exit failed
     }
-    ' "$packages" "$receipt"
+    ' "$packages" "$receipt" || return $?
+    receipt_product=$(awk -F '\t' '$1 == "device_product" {print $2}' "$receipt")
+    receipt_model=$(awk -F '\t' '$1 == "device_model" {print $2}' "$receipt")
+    receipt_abi=$(awk -F '\t' '$1 == "abi" {print $2}' "$receipt")
+    receipt_target=$(awk -F '\t' '$1 == "target" {print $2}' "$receipt")
+    receipt_package=$(awk -F '\t' '$1 == "package" {print $2}' "$receipt")
+    catfood_android_package_allowed "$receipt_package" "$receipt_target" || {
+        printf '%s\n' 'package is restricted to another device target' >&2
+        return 1
+    }
+    receipt_observed=$(catfood_android_profile "$receipt_product" "$receipt_model" "$receipt_abi") || return $?
+    [ "$receipt_observed" = "$receipt_target" ] || {
+        printf '%s\n' 'receipt device identity does not match target' >&2
+        return 1
+    }
+}
+
+validate_evidence() {
+    cf_validated_receipt=$1
+    cf_validated_schema=$(cf_field "$cf_validated_receipt" schema)
+    case $cf_validated_schema in
+        catfood-android-evidence-v3|catfood-android-evidence-v4) ;;
+        *) printf '%s\n' 'historical receipt is a declaration; acceptance NOT_VERIFIED (use schema to inspect)' >&2; return 1 ;;
+    esac
+    [ "$(cf_field "$cf_validated_receipt" installation_procedure_sha256)" = "$(cf_procedure_hash)" ] || {
+        printf '%s\n' 'installation procedure changed; acceptance NOT_VERIFIED' >&2; return 1;
+    }
+    if [ "$(cf_field "$cf_validated_receipt" build_result)" = PASS ]; then
+        printf '%s\n' 'BLOCKED: build PASS requires independent authenticated producer decision' >&2; return 1
+    fi
+    if [ "$(cf_field "$cf_validated_receipt" installation_result)" = PASS ]; then
+        cf_validate_content "$cf_validated_receipt" || return
+    fi
+    for cf_stage in launch runtime emulator physical_device; do
+        if [ "$(cf_field "$cf_validated_receipt" "${cf_stage}_result")" = PASS ]; then
+            printf '%s\n' 'unverified execution claim: independent execution witness or fresh procedure required' >&2
+            return 1
+        fi
+    done
 }
 
 case "$command" in
@@ -325,13 +447,20 @@ case "$command" in
         ;;
     gaps|ready)
         target=${2:-}
-        case "$target" in phone|tablet) ;; *) printf 'usage: %s %s phone|tablet\n' "$0" "$command" >&2; exit 2 ;; esac
+        case "$target" in phone|c67|tablet) ;; *) printf 'usage: %s %s phone|c67|tablet\n' "$0" "$command" >&2; exit 2 ;; esac
         if [ "$target" = phone ]; then column=3; else column=4; fi
         unresolved=$(
             awk -F '\t' -v column="$column" '
                 /^[[:space:]]*($|#)/ { next }
                 $2 == "review" || $column ~ /^gap:/ { print $1 "\t" $2 "\t" $column "\t" $5 }
             ' "$delivery"
+            lane=$(catfood_android_delivery_target "$target")
+            awk -F '\t' -v lane="$lane" '$2 == lane && !seen[$1]++ {print $1}' "$packages" |
+            while IFS= read -r package; do
+                if ! catfood_android_package_allowed "$package" "$target"; then
+                    printf '%s\truntime\tgap:package-not-compatible-with-device\t%s\n' "$package" "$target"
+                fi
+            done
         )
         if [ -n "$unresolved" ]; then
             printf '%s\n' "$unresolved"
@@ -343,13 +472,23 @@ case "$command" in
             printf 'Cat Food %s distribution manifest is ready for package/runtime acceptance\n' "$target"
         fi
         ;;
-    receipt)
-        [ "$#" -eq 2 ] || { printf 'usage: %s receipt RECEIPT\n' "$0" >&2; exit 2; }
-        check_receipt "$2"
-        printf '%s\n' 'Cat Food Android evidence receipt is valid'
+    schema|receipt)
+        [ "$#" -ge 2 ] && [ "$#" -le 4 ] || { printf 'usage: %s receipt RECEIPT [TARGET [DEVICE_ID]]\n' "$0" >&2; exit 2; }
+        check_receipt "$2" "${3:-}" "${4:-}"
+        if [ "$command" = receipt ]; then validate_evidence "$2"; fi
+        printf 'Cat Food Android %s is valid; runtime/physical acceptance NOT_VERIFIED\n' "$command"
+        ;;
+    authorize)
+        [ "$#" -eq 5 ] || { printf '%s\n' 'usage: check.sh authorize RECEIPT TARGET DEVICE_ID installation' >&2; exit 2; }
+        check_receipt "$2" "$3" "$4"
+        validate_evidence "$2"
+        [ "$5" = installation ] || { printf '%s\n' 'recorded runtime/physical PASS cannot authorize a fresh execution' >&2; exit 1; }
+        [ "$(cf_field "$2" installation_result)" = PASS ] || exit 1
+        cf_observe_receipt "$2"
+        printf 'installation\tPASS\nscope\t%s\nruntime\tNOT_VERIFIED\nphysical_device\tNOT_VERIFIED\n' "$(cf_field "$2" evidence_scope)"
         ;;
     *)
-        printf 'usage: %s [check | gaps phone|tablet | ready phone|tablet | receipt RECEIPT]\n' "$0" >&2
+        printf 'usage: %s [check | gaps phone|c67|tablet | ready phone|c67|tablet | schema|receipt RECEIPT [TARGET [DEVICE_ID]] | authorize RECEIPT TARGET DEVICE_ID installation]\n' "$0" >&2
         exit 2
         ;;
 esac

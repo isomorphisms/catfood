@@ -4,8 +4,9 @@ Continues [issue 117](https://github.com/isomorphisms/catfood/issues/117), the
 sole successor of the retired cloud-storage branch. `tools.tsv` now admits the
 canonical producer and current workbench command registration uses the existing
 link/activation mechanism. `commands/cloud-storage.grease` verifies the selected
-checkout origin and invokes the declared Grease runtime. It registers the
-complete command suite without adding a second checkout/deployment registry.
+checkout origin and runs each available command in the producer-tested OSH
+parser mode of the declared Grease runtime. Nested Drive commands use the
+same mode. Missing producer commands fail at dispatch.
 Host help execution is not authenticated provider or mobile acceptance.
 
 The preserved `google-drive-unzip.ysh` source at
@@ -22,11 +23,8 @@ delivery. Publish exact stripped Android helper packages, runtime dependencies,
 source/package revisions, digests and URLs through `android/packages.tsv` only
 after production build/artifact evidence exists. Phone compilation is forbidden.
 
-The C67 facts remain in `android/devices/miro-c67.md`. Current generic delivery
-still maps AArch64 to tablet, so C67 must remain blocked until the existing
-device/target control-plane work establishes its identity. This change does not
-duplicate that broader policy inside the storage producer or mislabel C67 as
-tablet. The Java/Play-services IB authorization APK has no native payload and
+The C67 facts remain in `android/devices/miro-c67.md`. The C67 consumes the ARM64 package lane using its
+own device identity. The legacy ARM64 tablet receipt cannot accept it. The Java/Play-services IB authorization APK has no native payload and
 needs no C67 arm64 port. Its stable private signer/Google registration and
 physical authorization remain separate gates.
 

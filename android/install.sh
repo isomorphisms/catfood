@@ -2,43 +2,78 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+. "$root/android/target.sh"
+. "$root/android/content.sh"
 packages=${CATFOOD_ANDROID_PACKAGES:-"$root/android/packages.tsv"}
 delivery=${CATFOOD_ANDROID_DELIVERY:-"$root/android/delivery.tsv"}
+restrictions=${CATFOOD_ANDROID_RESTRICTIONS:-"$root/android/package-restrictions.tsv"}
 tools=${CATFOOD_TOOLS:-"$root/tools.tsv"}
+approved_obligations=${CATFOOD_ANDROID_APPROVED_OBLIGATIONS:-}
+approved_obligations_sha256=${CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256:-}
 target=${CATFOOD_TARGET:-}
 workspace=${CATFOOD_ROOT:-"$HOME/opt"}
 cache=${CATFOOD_CACHE:-"${XDG_CACHE_HOME:-$HOME/.cache}/catfood"}
 
-case "$target" in
-    phone) expected_abi=armeabi-v7a ;;
-    tablet) expected_abi=arm64-v8a ;;
-    *)
-        printf 'Android delivery requires CATFOOD_TARGET=phone or tablet; found %s\n' "${target:-unset}" >&2
-        exit 2
-        ;;
-esac
+delivery_target=$(catfood_android_delivery_target "$target") || {
+    printf 'Android delivery requires CATFOOD_TARGET=phone, c67, or tablet; found %s\n' "${target:-unset}" >&2
+    exit 2
+}
+expected_abi=$(catfood_android_expected_abi "$target") || exit 2
+catfood_android_require_device "$target"
+device_id=$(catfood_android_device_id)
+device_class=$(catfood_android_class "$target")
+legacy_lane=$(catfood_android_legacy_lane "$delivery_target")
 
-CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
+CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" CATFOOD_ANDROID_RESTRICTIONS="$restrictions" \
     sh "$root/android/check.sh" check >/dev/null
+[ -n "$approved_obligations" ] && [ -n "$approved_obligations_sha256" ] || {
+    printf '%s\n' 'independently approved Android obligations are unavailable; no package effects' >&2
+    exit 3
+}
+CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" CATFOOD_ANDROID_RESTRICTIONS="$restrictions" \
+    sh "$root/android/obligations.sh" verify "$approved_obligations" "$approved_obligations_sha256" >/dev/null || {
+        printf '%s\n' 'Android obligations did not match independent approval; no package effects' >&2
+        exit 3
+    }
 
-abi=${CATFOOD_DEVICE_ABI:-}
-if [ -z "$abi" ] && command -v getprop >/dev/null 2>&1; then
-    abi=$(getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r')
-fi
-if [ -z "$abi" ]; then
-    machine=$(uname -m 2>/dev/null || printf '%s\n' unknown)
-    case "$machine" in
-        armv7*|armv8l|arm) abi=armeabi-v7a ;;
-        aarch64|arm64) abi=arm64-v8a ;;
-        *) abi=unknown ;;
-    esac
-fi
+abi=$(catfood_android_getprop ro.product.cpu.abi)
 if [ "$abi" != "$expected_abi" ]; then
     printf 'Cat Food %s delivery requires ABI %s; found %s\n' "$target" "$expected_abi" "$abi" >&2
     exit 2
 fi
 
+device_product=$(catfood_android_getprop ro.product.device || :)
+device_model=$(catfood_android_getprop ro.product.model || :)
+device_fingerprint=$(catfood_android_getprop ro.build.fingerprint || :)
+[ -n "$device_fingerprint" ] && [ "$device_fingerprint" != - ] || {
+    printf '%s\n' 'installation requires a nonempty firmware fingerprint; no package effects' >&2
+    exit 2
+}
+[ -n "$device_product" ] || device_product=-
+[ -n "$device_model" ] || device_model=-
+
+# Validate every current generation before package management, acquisition,
+# cleanup, or replacement.  A corrupt generation remains intact as evidence.
+for existing_receipt in "$workspace/receipts/$target-"*.tsv; do
+    [ -f "$existing_receipt" ] || continue
+    if [ "$(cf_field "$existing_receipt" schema)" = catfood-android-evidence-v4 ] &&
+       [ "$(cf_field "$existing_receipt" target)" = "$target" ] &&
+       [ "$(cf_field "$existing_receipt" device_id)" = "$device_id" ]; then
+        sh "$root/android/check.sh" authorize "$existing_receipt" "$target" "$device_id" installation >/dev/null || {
+            printf '%s\n' 'installed content or approved obligation failed revalidation; no package effects' >&2
+            exit 3
+        }
+    fi
+done
+
 mkdir -p "$workspace/bin" "$workspace/downloads" "$workspace/packages" "$workspace/receipts" "$cache"
+lock=$workspace/.android-install.lock
+mkdir "$lock" 2>/dev/null || {
+    printf '%s\n' 'Android installation is busy or interrupted; lock retained' >&2
+    exit 4
+}
+validation_work=$(mktemp -d "$workspace/receipts/.validation.XXXXXXXX")
+trap 'rm -rf "$validation_work"; rmdir "$lock"' EXIT HUP INT TERM
 PATH="$workspace/bin:$PATH"
 export PATH
 tab=$(printf '\t')
@@ -152,7 +187,7 @@ check_package_requirements() {
     set -- $values
     IFS=$old_ifs
     for required in "$@"; do
-        expected_ref=$(awk -F '\t' -v package="$required" -v target="$target" '
+        expected_ref=$(awk -F '\t' -v package="$required" -v target="$delivery_target" '
             /^[[:space:]]*($|#)/ { next }
             $1 == package && $2 == target { print $7; exit }
         ' "$packages")
@@ -163,7 +198,7 @@ check_package_requirements() {
         receipt="$workspace/receipts/$target-$required.tsv"
         [ -f "$receipt" ] &&
         CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
-            sh "$root/android/check.sh" receipt "$receipt" >/dev/null 2>&1 &&
+            sh "$root/android/check.sh" authorize "$receipt" "$target" "$device_id" installation >/dev/null 2>&1 &&
         grep -Fqx "package_ref${tab}$expected_ref" "$receipt" 2>/dev/null &&
         grep -Fqx "installation_result${tab}PASS" "$receipt" 2>/dev/null || {
             printf '%s requires package %s at %s before installation\n' "$package" "$required" "$expected_ref" >&2
@@ -199,12 +234,14 @@ remove_legacy_workbench_wrapper() {
 # Older Cat Food Termux feeds treated the device as a source workbench.  A
 # phone/tablet is now a runtime target.  Remove only the links and wrappers
 # written by those old Cat Food paths; arbitrary user commands remain protected.
+if [ -z "${CATFOOD_ANDROID_ONLY:-}" ]; then
 for legacy_command in R Rscript edric idris2 fieldmouse icu ib-smoke ick ithon osh ysh grease go_down_load gdl; do
     remove_legacy_workbench_link "$legacy_command"
 done
 remove_legacy_workbench_wrapper az '# catfood az wrapper'
 remove_legacy_workbench_wrapper abe '# catfood az wrapper'
 remove_legacy_workbench_wrapper aa '# catfood aa wrapper'
+fi
 
 safe_command_destination() {
     destination=$1
@@ -229,12 +266,17 @@ safe_command_destination() {
     exit 4
 }
 
-package_ids=$(awk -F '\t' -v target="$target" '
+package_ids=$(awk -F '\t' -v target="$delivery_target" '
     /^[[:space:]]*($|#)/ { next }
     $2 == target && !seen[$1]++ { print $1 }
 ' "$packages")
 
 for package in $package_ids; do
+    if [ -n "${CATFOOD_ANDROID_ONLY:-}" ] && [ "$package" != "$CATFOOD_ANDROID_ONLY" ]; then continue; fi
+    if ! catfood_android_package_allowed "$package" "$target"; then
+        printf '%s is not compatible with device target %s; not installed\n' "$package" "$target"
+        continue
+    fi
     publication_result=NOT_VERIFIED
     publication_evidence=-
     row=$(awk -F '\t' -v package="$package" '
@@ -248,7 +290,7 @@ for package in $package_ids; do
 $row
 EOF_ROW
 
-    [ "$package_target" = "$target" ] && [ "$package_abi" = "$abi" ] || {
+    [ "$package_target" = "$delivery_target" ] && [ "$package_abi" = "$abi" ] || {
         printf '%s manifest target/ABI does not match device\n' "$package" >&2
         exit 3
     }
@@ -268,19 +310,30 @@ EOF_ROW
     current=0
     if [ -d "$package_dir" ] && [ -f "$receipt" ] &&
        CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
-           sh "$root/android/check.sh" receipt "$receipt" >/dev/null 2>&1 &&
+           sh "$root/android/check.sh" authorize "$receipt" "$target" "$device_id" installation >/dev/null 2>&1 &&
        grep -Fqx "installation_result${tab}PASS" "$receipt" 2>/dev/null; then
         current=1
         while IFS="$tab" read -r command entrypoint; do
             [ -f "$package_dir/$entrypoint" ] || current=0
         done < "$entries_file"
+
+        case $package in
+            grease-phone|grease-tablet)
+                sh "$root/android/verify-grease-package.sh" "$package_dir" "$package"
+                ;;
+        esac
         if [ "$mode" = dex-jni ] && [ ! -f "$package_dir/$jni_library" ]; then
             current=0
         fi
     fi
 
     if [ "$current" -eq 0 ]; then
-        rm -f "$receipt"
+        if [ -f "$receipt" ]; then
+            historical=$workspace/receipts/history
+            mkdir -p "$historical"
+            historical_receipt=$historical/$target-$package-$(cf_hash "$receipt").tsv
+            [ -f "$historical_receipt" ] || cp "$receipt" "$historical_receipt"
+        fi
         download="$workspace/downloads/$package-$sha256"
         if [ ! -f "$download" ] || ! verify_sha256 "$sha256" "$download" >/dev/null 2>&1; then
             temporary_download="$download.tmp.$$"
@@ -296,13 +349,16 @@ EOF_ROW
         staging="$workspace/packages/.$package.staging.$$"
         rm -rf "$staging"
         mkdir -p "$staging"
-        case "$mode" in
-            archive|dex-jni) tar -xzf "$download" -C "$staging" ;;
-            file)
-                mkdir -p "$staging/$(dirname -- "$first_entrypoint")"
-                cp "$download" "$staging/$first_entrypoint"
-                ;;
-        esac
+        cf_extract "$download" "$mode" "$first_entrypoint" "$staging" || {
+            printf '%s\n' 'package archive rejected before installation' >&2
+            rm -rf "$staging" "$staging.names" "$staging.types" "$entries_file"
+            exit 3
+        }
+        [ "$(cf_hash "$download")" = "$sha256" ] || {
+            printf '%s\n' 'download changed during extraction' >&2
+            rm -rf "$staging" "$entries_file"
+            exit 3
+        }
 
         while IFS="$tab" read -r command entrypoint; do
             [ -f "$staging/$entrypoint" ] || {
@@ -312,6 +368,11 @@ EOF_ROW
             }
         done < "$entries_file"
 
+        case $package in
+            grease-phone|grease-tablet)
+                sh "$root/android/verify-grease-package.sh" "$staging" "$package"
+                ;;
+        esac
         if [ "$mode" = dex-jni ]; then
             package_receipt="$staging/catfood-package.tsv"
             [ -f "$package_receipt" ] || {
@@ -320,7 +381,7 @@ EOF_ROW
                 exit 3
             }
             for expected in \
-                "target${tab}$target" \
+                "target${tab}$legacy_lane" \
                 "abi${tab}$abi" \
                 "source_ref${tab}$source_ref" \
                 "package_ref${tab}$package_ref"; do
@@ -335,17 +396,38 @@ EOF_ROW
                 rm -rf "$staging" "$entries_file"
                 exit 3
             }
+            while IFS="$tab" read -r command entrypoint; do
+                chmod 0444 "$staging/$entrypoint"
+            done < "$entries_file"
+            chmod 0444 "$staging/$jni_library"
         fi
 
         mkdir -p "$(dirname -- "$package_dir")"
-        rm -rf "$package_dir"
-        mv "$staging" "$package_dir"
+        if [ -e "$package_dir" ]; then
+            cf_tree "$staging" "$validation_work/staging.tsv"
+            cf_tree "$package_dir" "$validation_work/existing.tsv" || {
+                printf '%s\n' 'existing generation is not a valid package tree; preserved without replacement' >&2
+                rm -rf "$staging" "$entries_file"
+                exit 3
+            }
+            if ! cmp -s "$validation_work/staging.tsv" "$validation_work/existing.tsv"; then
+                printf '%s\n' 'existing immutable generation conflicts with approved package bytes; preserved without replacement' >&2
+                rm -rf "$staging" "$entries_file"
+                exit 3
+            fi
+            rm -rf "$staging"
+        else
+            mv "$staging" "$package_dir"
+        fi
     else
         printf '%-24s current %s\n' "$package" "$package_ref"
     fi
 
     while IFS="$tab" read -r command entrypoint; do
         [ -n "$command" ] || continue
+        # Stage-zero acquisition can defer exposure until its native runtime
+        # probe passes. Installation receipts still name the actual package.
+        if [ "${CATFOOD_ANDROID_DEFER_COMMANDS:-0}" = 1 ]; then continue; fi
         destination="$workspace/bin/$command"
         safe_command_destination "$destination" "$mode"
         case "$mode" in
@@ -362,15 +444,7 @@ EOF_ROW
                     exit 127
                 }
                 temporary_wrapper="$destination.tmp.$$"
-                cat > "$temporary_wrapper" <<EOF_WRAPPER
-#!/bin/sh
-# catfood android dex-jni wrapper
-set -eu
-root=\$(CDPATH='' cd -- "\$(dirname -- "\$0")/.." && pwd)
-package_dir="\$root/packages/$package/$package_ref"
-app_process=\${CATFOOD_APP_PROCESS:-/system/bin/app_process}
-exec env CLASSPATH="\$package_dir/$entrypoint" "\$app_process" "-D$jni_property=\$package_dir/$jni_library" /system/bin "$main_class" "\$@"
-EOF_WRAPPER
+                cf_wrapper "$package" "$package_ref" "$entrypoint" "$jni_property" "$jni_library" "$main_class" > "$temporary_wrapper"
                 chmod +x "$temporary_wrapper"
                 mv "$temporary_wrapper" "$destination"
                 ;;
@@ -381,9 +455,16 @@ EOF_WRAPPER
 
     if [ "$current" -eq 0 ]; then
         {
-            printf 'schema\tcatfood-android-evidence-v1\n'
+            printf 'schema\tcatfood-android-evidence-v4\n'
             printf 'package\t%s\n' "$package"
             printf 'target\t%s\n' "$target"
+            printf 'package_lane\t%s\n' "$delivery_target"
+            printf 'device_id\t%s\n' "$device_id"
+            printf 'device_class\t%s\n' "$device_class"
+            printf 'device_target\t%s\n' "$target"
+            printf 'device_product\t%s\n' "$device_product"
+            printf 'device_model\t%s\n' "$device_model"
+            printf 'device_fingerprint\t%s\n' "$device_fingerprint"
             printf 'abi\t%s\n' "$abi"
             printf 'mode\t%s\n' "$mode"
             printf 'source\t%s\n' "$source"
@@ -410,9 +491,33 @@ EOF_WRAPPER
             printf 'emulator_evidence\t-\n'
             printf 'physical_device_result\tNOT_VERIFIED\n'
             printf 'physical_device_evidence\t-\n'
+            printf 'executor_path\t%s\n' "$(if [ "$mode" = dex-jni ]; then printf '%s' "${CATFOOD_APP_PROCESS:-/system/bin/app_process}"; else printf '%s' -; fi)"
         } > "$receipt.tmp.$$"
+        cf_tree "$package_dir" "$validation_work/content.tsv"
+        awk -F '\t' -v p="$package" '$1==p {print $10}' "$packages" > "$validation_work/commands"
+        while IFS= read -r installed_command; do
+            printf '%s\t%s\n' "$installed_command" "$(cf_hash "$workspace/bin/$installed_command")"
+        done < "$validation_work/commands" > "$validation_work/launchers.tsv"
+        cf_dependencies "$receipt.tmp.$$" "$workspace" > "$validation_work/dependencies.tsv"
+        package_obligation_sha256=$(sh "$root/android/obligations.sh" package-sha "$approved_obligations" "$package")
+        {
+            printf 'content_sha256\t%s\n' "$(cf_hash "$validation_work/content.tsv")"
+            printf 'launcher_sha256\t%s\n' "$(cf_hash "$validation_work/launchers.tsv")"
+            printf 'dependency_sha256\t%s\n' "$(cf_hash "$validation_work/dependencies.tsv")"
+            printf 'profile_sha256\t%s\n' "$(cf_profile_hash "$validation_work/profile")"
+            printf 'installation_procedure_sha256\t%s\n' "$(cf_procedure_hash)"
+            printf 'approved_material_sha256\t%s\n' "$approved_obligations_sha256"
+            printf 'package_obligation_sha256\t%s\n' "$package_obligation_sha256"
+            printf 'evidence_scope\t%s\n' "$(if [ -n "${CATFOOD_GETPROP:-}${CATFOOD_APP_PROCESS:-}" ] || [ ! -x /system/bin/getprop ]; then printf synthetic; else printf physical-observation; fi)"
+        } >> "$receipt.tmp.$$"
         CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
-            sh "$root/android/check.sh" receipt "$receipt.tmp.$$" >/dev/null
+            sh "$root/android/check.sh" receipt "$receipt.tmp.$$" "$target" "$device_id" >/dev/null
+        cf_observe_receipt "$receipt.tmp.$$" || {
+            printf '%s\n' 'device changed during installation; candidate receipt preserved as failed attempt' >&2
+            mkdir -p "$workspace/receipts/failed"
+            cp "$receipt.tmp.$$" "$workspace/receipts/failed/$target-$package-$(cf_hash "$receipt.tmp.$$").tsv"
+            exit 3
+        }
         mv "$receipt.tmp.$$" "$receipt"
     fi
 done

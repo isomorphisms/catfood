@@ -41,9 +41,14 @@ fake_bin=$tmp/bin
 backend_log=$tmp/backend.log
 app_log=$tmp/app.log
 pkg_log=$tmp/pkg.log
-mkdir -p "$fixture" "$bundle/lib" "$fake_bin"
+mkdir -p "$fixture" "$bundle/lib" "$bundle/data" "$fake_bin"
+cp "$root/tests/android-properties.sh" "$fake_bin/getprop"
+chmod +x "$fake_bin/getprop"
+export CATFOOD_DEVICE_ID=synthetic-a1
+export CATFOOD_GETPROP="$fake_bin/getprop"
 printf '%s\n' 'direct-dex-fixture' > "$bundle/classes.dex"
 printf '%s\n' 'jni-fixture' > "$bundle/lib/libapp.so"
+printf '%s\n' 'non-entry-fixture' > "$bundle/data/dependency"
 cat > "$bundle/catfood-package.tsv" <<EOF_RECEIPT
 target	phone
 abi	armeabi-v7a
@@ -103,6 +108,15 @@ cat > "$fake_bin/app_process" <<'EOF_APP_PROCESS'
 #!/bin/sh
 printf 'CLASSPATH=%s\n' "${CLASSPATH:-}" >> "$CATFOOD_APP_LOG"
 printf 'ARGS=%s\n' "$*" >> "$CATFOOD_APP_LOG"
+case $* in
+    *org.isomorphisms.reddit.RedditCli*url*)
+        printf '%s\n' 'https://www.reddit.com/search/?q=computer%20science%20degree%20regret'
+        ;;
+    *org.isomorphisms.reddit.RedditCli*search*)
+        printf '%s\n' 'reddit: missing REDDIT_ACCESS_TOKEN' >&2
+        exit 2
+        ;;
+esac
 exit 0
 EOF_APP_PROCESS
 chmod 0755 "$fake_bin/curl" "$fake_bin/pkg" "$fake_bin/lua5.5" "$fake_bin/luac5.5" "$fake_bin/idris-arm-backend" "$fake_bin/app_process"
@@ -119,6 +133,7 @@ fi
 fixture_tools=$tmp/tools.tsv
 fixture_delivery=$tmp/delivery.tsv
 fixture_packages=$tmp/packages.tsv
+fixture_restrictions=$tmp/restrictions.tsv
 cat > "$fixture_tools" <<'EOF_TOOLS'
 app https://github.com/isomorphisms/app.git main none
 idris-arm-backend https://github.com/isomorphisms/idris-arm-backend.git main none
@@ -131,13 +146,47 @@ idris-arm-backend	host	n/a	n/a	known-bad-experimental-backend
 EOF_DELIVERY
 cat > "$fixture_packages" <<EOF_PACKAGES
 # package	target	abi	mode	source	source_ref	package_ref	url	sha256	command	entrypoint	main_class	jni_library	jni_property	install_requires	termux_packages	runtime_requires	package_requires
-app-phone	phone	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	app	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
+app-phone	armeabi-v7a	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	app	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
 EOF_PACKAGES
+printf '%s\n' '# package devices reason evidence' > "$fixture_restrictions"
+export CATFOOD_ANDROID_RESTRICTIONS="$fixture_restrictions"
+fixture_approved=$tmp/fixture-approved.tsv
+CATFOOD_TOOLS="$fixture_tools" CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
+CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
+    sh "$root/android/obligations.sh" build "$fixture_approved"
+fixture_approved_sha=$(sha256sum "$fixture_approved" | awk '{print $1}')
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$fixture_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$fixture_approved_sha"
 
 CATFOOD_TOOLS="$fixture_tools" \
 CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
 CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
     sh "$root/android/check.sh" ready phone >/dev/null
+
+# Candidate self-consistency is not approval. Missing external material stops
+# before the workspace, package manager, or acquisition path is touched.
+no_approval_workspace=$tmp/no-approval-workspace
+if (
+    unset CATFOOD_ANDROID_APPROVED_OBLIGATIONS CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+    PATH="$fake_bin:$PATH" \
+    CATFOOD_TEST_RELEASE="$fixture" \
+    CATFOOD_PKG_LOG="$pkg_log" \
+    CATFOOD_DEVICE_ABI=armeabi-v7a \
+    CATFOOD_TARGET=phone \
+    CATFOOD_ROOT="$no_approval_workspace" \
+    CATFOOD_CACHE="$tmp/no-approval-cache" \
+    CATFOOD_TOOLS="$fixture_tools" \
+    CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
+    CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
+        sh "$root/android/install.sh" >"$tmp/no-approval.out" 2>&1
+); then
+    printf '%s\n' 'candidate manifests authorized themselves without independent material' >&2
+    exit 1
+fi
+grep -F 'independently approved Android obligations are unavailable; no package effects' \
+    "$tmp/no-approval.out" >/dev/null
+test ! -e "$no_approval_workspace"
+test ! -s "$pkg_log"
 
 # One inventory entry may expose several independently packaged commands.
 suite_delivery=$tmp/suite-delivery.tsv
@@ -150,8 +199,8 @@ idris-arm-backend	host	n/a	n/a	known-bad-experimental-backend
 EOF_SUITE_DELIVERY
 cat > "$suite_packages" <<EOF_SUITE_PACKAGES
 # package	target	abi	mode	source	source_ref	package_ref	url	sha256	command	entrypoint	main_class	jni_library	jni_property	install_requires	termux_packages	runtime_requires	package_requires
-app-phone	phone	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	app	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
-helper-phone	phone	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	helper	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
+app-phone	armeabi-v7a	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	app	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
+helper-phone	armeabi-v7a	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	helper	classes.dex	org.isomorphisms.app.Main	lib/libapp.so	app.library	curl,sha256sum,tar	curl,catfood-runtime	-	-
 EOF_SUITE_PACKAGES
 CATFOOD_TOOLS="$fixture_tools" \
 CATFOOD_ANDROID_DELIVERY="$suite_delivery" \
@@ -218,6 +267,8 @@ test ! -e "$workspace/bin/az"
 test -x "$workspace/bin/app"
 test -f "$workspace/packages/app-phone/$package_ref/classes.dex"
 test -f "$workspace/packages/app-phone/$package_ref/lib/libapp.so"
+test "$(stat -c '%a' "$workspace/packages/app-phone/$package_ref/classes.dex")" = 444
+test "$(stat -c '%a' "$workspace/packages/app-phone/$package_ref/lib/libapp.so")" = 444
 test -f "$workspace/receipts/phone-app-phone.tsv"
 grep -F '# catfood android dex-jni wrapper' "$workspace/bin/app" >/dev/null
 grep -F "source_ref	$source_ref" "$workspace/receipts/phone-app-phone.tsv" >/dev/null
@@ -234,6 +285,63 @@ CATFOOD_TOOLS="$fixture_tools" \
 CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
 CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
     sh "$root/android/check.sh" receipt "$workspace/receipts/phone-app-phone.tsv" >/dev/null
+
+receipt_before_retry=$(sha256sum "$workspace/receipts/phone-app-phone.tsv" | awk '{print $1}')
+PATH="$fake_bin:$PATH" \
+CATFOOD_TEST_RELEASE="$fixture" \
+CATFOOD_BACKEND_LOG="$backend_log" \
+CATFOOD_APP_LOG="$app_log" \
+CATFOOD_PKG_LOG="$pkg_log" \
+CATFOOD_APP_PROCESS="$fake_bin/app_process" \
+CATFOOD_DEVICE_ABI=armeabi-v7a \
+CATFOOD_TARGET=phone \
+CATFOOD_ROOT="$workspace" \
+CATFOOD_CACHE="$cache" \
+CATFOOD_TOOLS="$fixture_tools" \
+CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
+CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
+    sh "$root/android/install.sh" >"$tmp/current-retry.out"
+grep "^app-phone[[:space:]]*current $package_ref$" "$tmp/current-retry.out" >/dev/null
+test "$(sha256sum "$workspace/receipts/phone-app-phone.tsv" | awk '{print $1}')" = "$receipt_before_retry"
+
+# A package generation is an immutable tree, not merely an entrypoint. A
+# changed non-entry dependency must stop the next attempt before package
+# management or acquisition, without deleting either the changed bytes or the
+# independently retained receipt.
+installed_dependency="$workspace/packages/app-phone/$package_ref/data/dependency"
+receipt_before=$(sha256sum "$workspace/receipts/phone-app-phone.tsv" | awk '{print $1}')
+pkg_before=$(sha256sum "$pkg_log" | awk '{print $1}')
+chmod u+w "$installed_dependency"
+printf '%s\n' 'mutated-non-entry-fixture' > "$installed_dependency"
+chmod 0444 "$installed_dependency"
+if PATH="$fake_bin:$PATH" \
+   CATFOOD_TEST_RELEASE="$fixture" \
+   CATFOOD_BACKEND_LOG="$backend_log" \
+   CATFOOD_APP_LOG="$app_log" \
+   CATFOOD_PKG_LOG="$pkg_log" \
+   CATFOOD_APP_PROCESS="$fake_bin/app_process" \
+   CATFOOD_DEVICE_ABI=armeabi-v7a \
+   CATFOOD_TARGET=phone \
+   CATFOOD_ROOT="$workspace" \
+   CATFOOD_CACHE="$cache" \
+   CATFOOD_TOOLS="$fixture_tools" \
+   CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
+   CATFOOD_ANDROID_PACKAGES="$fixture_packages" \
+       sh "$root/android/install.sh" >"$tmp/non-entry-mutation.out" 2>&1; then
+    printf '%s\n' 'mutated installed non-entry dependency unexpectedly remained current' >&2
+    exit 1
+fi
+grep -F 'installed content or approved obligation failed revalidation; no package effects' \
+    "$tmp/non-entry-mutation.out" >/dev/null
+grep -Fx 'mutated-non-entry-fixture' "$installed_dependency" >/dev/null
+test "$(sha256sum "$workspace/receipts/phone-app-phone.tsv" | awk '{print $1}')" = "$receipt_before"
+test "$(sha256sum "$pkg_log" | awk '{print $1}')" = "$pkg_before"
+
+# Restore the fixture bytes for the independent receipt-validation mutations
+# below. This is test teardown, not installer repair.
+chmod u+w "$installed_dependency"
+printf '%s\n' 'non-entry-fixture' > "$installed_dependency"
+chmod 0444 "$installed_dependency"
 
 assert_receipt_rejected() {
     name=$1
@@ -270,8 +378,8 @@ sed \
     "$workspace/receipts/phone-app-phone.tsv" > "$promoted_runtime_receipt"
 assert_receipt_rejected promoted-runtime 'runtime PASS requires launch PASS' "$promoted_runtime_receipt"
 
-rewrite_receipt target tablet "$tmp/wrong-identity.tsv"
-assert_receipt_rejected wrong-identity 'target does not match packages.tsv' "$tmp/wrong-identity.tsv"
+rewrite_receipt package_lane arm64-v8a "$tmp/wrong-identity.tsv"
+assert_receipt_rejected wrong-identity 'package_lane does not match packages.tsv' "$tmp/wrong-identity.tsv"
 rewrite_receipt build_result PENDING "$tmp/invalid-result.tsv"
 assert_receipt_rejected invalid-result 'invalid build_result: PENDING' "$tmp/invalid-result.tsv"
 rewrite_receipt build_evidence build.log "$tmp/unverified-with-evidence.tsv"
@@ -334,6 +442,72 @@ grep -F 'ARGS=-Dapp.library=' "$app_log" >/dev/null
 grep -F 'runtime_result	NOT_VERIFIED' "$workspace/receipts/phone-app-phone.tsv" >/dev/null
 grep -F 'physical_device_result	NOT_VERIFIED' "$workspace/receipts/phone-app-phone.tsv" >/dev/null
 
+# The installed Reddit physical acceptance promotes only launch/runtime/device
+# evidence after executing the stable command and checking the exact install receipt.
+reddit_tools=$tmp/reddit-tools.tsv
+reddit_delivery=$tmp/reddit-delivery.tsv
+reddit_packages=$tmp/reddit-packages.tsv
+cat > "$reddit_tools" <<'EOF_REDDIT_TOOLS'
+reddit https://github.com/isomorphisms/app.git main none
+EOF_REDDIT_TOOLS
+cat > "$reddit_delivery" <<'EOF_REDDIT_DELIVERY'
+# name	role	phone	tablet	note
+grease	reference	n/a	n/a	fixture-not-under-test
+reddit	runtime	package:reddit-phone	gap:not-under-test	fixture-reddit
+EOF_REDDIT_DELIVERY
+cat > "$reddit_packages" <<EOF_REDDIT_PACKAGES
+# package	target	abi	mode	source	source_ref	package_ref	url	sha256	command	entrypoint	main_class	jni_library	jni_property	install_requires	termux_packages	runtime_requires	package_requires
+reddit-phone	armeabi-v7a	armeabi-v7a	dex-jni	isomorphisms/app	$source_ref	$package_ref	https://example.invalid/app-phone.tar.gz	$digest	reddit	classes.dex	org.isomorphisms.reddit.RedditCli	lib/libapp.so	reddit.library	curl,sha256sum,tar	-	-	-
+EOF_REDDIT_PACKAGES
+reddit_approved=$tmp/reddit-approved.tsv
+CATFOOD_TOOLS="$reddit_tools" CATFOOD_ANDROID_DELIVERY="$reddit_delivery" \
+CATFOOD_ANDROID_PACKAGES="$reddit_packages" \
+    sh "$root/android/obligations.sh" build "$reddit_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$reddit_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$reddit_approved" | awk '{print $1}')
+
+reddit_workspace=$tmp/reddit-workspace
+mkdir -p "$reddit_workspace"
+PATH="$fake_bin:$PATH" \
+CATFOOD_TEST_RELEASE="$fixture" \
+CATFOOD_APP_PROCESS="$fake_bin/app_process" \
+CATFOOD_DEVICE_ABI=armeabi-v7a \
+CATFOOD_TARGET=phone \
+CATFOOD_ROOT="$reddit_workspace" \
+CATFOOD_CACHE="$tmp/reddit-cache" \
+CATFOOD_TOOLS="$reddit_tools" \
+CATFOOD_ANDROID_DELIVERY="$reddit_delivery" \
+CATFOOD_ANDROID_PACKAGES="$reddit_packages" \
+    sh "$root/android/install.sh" >/dev/null
+
+CATFOOD_TARGET=phone \
+CATFOOD_ROOT="$reddit_workspace" \
+CATFOOD_GETPROP="$fake_bin/getprop" \
+CATFOOD_APP_PROCESS="$fake_bin/app_process" \
+CATFOOD_REDDIT_EVIDENCE="$tmp/reddit-evidence" \
+CATFOOD_TOOLS="$reddit_tools" \
+CATFOOD_ANDROID_DELIVERY="$reddit_delivery" \
+CATFOOD_ANDROID_PACKAGES="$reddit_packages" \
+    sh "$root/android/acceptance/reddit-installed.sh" >/dev/null
+
+reddit_physical_receipt="$tmp/reddit-evidence/phone-reddit-physical.tsv"
+test -f "$reddit_physical_receipt"
+grep -F 'launch_result	NOT_VERIFIED' "$reddit_physical_receipt" >/dev/null
+grep -F 'runtime_result	NOT_VERIFIED' "$reddit_physical_receipt" >/dev/null
+grep -F 'physical_device_result	NOT_VERIFIED' "$reddit_physical_receipt" >/dev/null
+grep -F 'emulator_result	NOT_VERIFIED' "$reddit_physical_receipt" >/dev/null
+test -f "$tmp/reddit-evidence/execution.tsv"
+grep -F 'schema	catfood-execution-observation-v1' "$tmp/reddit-evidence/execution.tsv" >/dev/null
+grep -F 'scope	synthetic' "$tmp/reddit-evidence/execution.tsv" >/dev/null
+grep -F 'launch_observation	PASS' "$tmp/reddit-evidence/execution.tsv" >/dev/null
+grep -F 'runtime_observation	PASS' "$tmp/reddit-evidence/execution.tsv" >/dev/null
+grep -F 'acceptance_authorization	NOT_VERIFIED' "$tmp/reddit-evidence/execution.tsv" >/dev/null
+CATFOOD_TOOLS="$reddit_tools" \
+CATFOOD_ANDROID_DELIVERY="$reddit_delivery" \
+CATFOOD_ANDROID_PACKAGES="$reddit_packages" \
+    sh "$root/android/check.sh" receipt "$reddit_physical_receipt" >/dev/null
+
 # The normal device provisioner must enter the same runtime-only path. It may
 # install manifest-declared commodity Termux packages, but it must not clone
 # sources, bootstrap a compiler/toolchain, or use a compiler backend.
@@ -374,6 +548,8 @@ binary_manifest=$tmp/runtime-binaries.tsv
 } > "$binary_manifest"
 
 provision_workspace=$tmp/provision-workspace
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$fixture_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$fixture_approved_sha"
 PATH="$fake_bin:$PATH" \
 CATFOOD_TEST_RELEASE="$fixture" \
 CATFOOD_BACKEND_LOG="$backend_log" \
@@ -427,6 +603,13 @@ if CATFOOD_TOOLS="$fixture_tools" \
     exit 1
 fi
 : > "$backend_log"
+missing_approved=$tmp/missing-approved.tsv
+CATFOOD_TOOLS="$fixture_tools" CATFOOD_ANDROID_DELIVERY="$missing_delivery" \
+CATFOOD_ANDROID_PACKAGES="$empty_packages" \
+    sh "$root/android/obligations.sh" build "$missing_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$missing_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$missing_approved" | awk '{print $1}')
 PATH="$fake_bin:$PATH" \
 CATFOOD_BACKEND_LOG="$backend_log" \
 CATFOOD_DEVICE_ABI=armeabi-v7a \
@@ -445,6 +628,13 @@ test ! -s "$backend_log"
 bad_packages=$tmp/bad-packages.tsv
 sed "s/$digest/0000000000000000000000000000000000000000000000000000000000000000/" \
     "$fixture_packages" > "$bad_packages"
+bad_approved=$tmp/bad-approved.tsv
+CATFOOD_TOOLS="$fixture_tools" CATFOOD_ANDROID_DELIVERY="$fixture_delivery" \
+CATFOOD_ANDROID_PACKAGES="$bad_packages" \
+    sh "$root/android/obligations.sh" build "$bad_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$bad_approved"
+export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$bad_approved" | awk '{print $1}')
 if PATH="$fake_bin:$PATH" \
    CATFOOD_TEST_RELEASE="$fixture" \
    CATFOOD_PKG_LOG="$pkg_log" \

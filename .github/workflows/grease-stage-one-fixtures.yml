@@ -10,6 +10,13 @@ on:
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - commands/cloud-storage.grease
+      - tests/cloud-storage-delivery.grease
+      - catfood
+      - android/acquire-apk.grease
+      - android/apk-delivery.tsv
+      - android/application-targets.tsv
+      - tests/android-apk-acquisition.grease
       - .github/workflows/grease-stage-one-fixtures.yml
   pull_request:
     paths:
@@ -19,6 +26,13 @@ on:
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - commands/cloud-storage.grease
+      - tests/cloud-storage-delivery.grease
+      - catfood
+      - android/acquire-apk.grease
+      - android/apk-delivery.tsv
+      - android/application-targets.tsv
+      - tests/android-apk-acquisition.grease
       - .github/workflows/grease-stage-one-fixtures.yml
 
 permissions:
@@ -30,7 +44,8 @@ concurrency:
 
 jobs:
   transferred-checkouts:
-    runs-on: ubuntu-latest
+    # The inherited Grease bootstrap still builds its vendored Python 2.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       CATFOOD_JOBS: '2'
@@ -62,6 +77,27 @@ jobs:
         run: |
           observed=$("$CATFOOD_TEST_STAGE_ONE" -c 'false ∨ echo canonical-grease')
           test "$observed" = canonical-grease
+      - name: Exercise APK delivery selection and byte verification
+        shell: sh
+        run: |
+          PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$PATH"
+          export PATH
+          "$CATFOOD_TEST_STAGE_ONE" tests/android-apk-acquisition.grease
       - name: Exercise positive transfers and hostile origins with Grease
         shell: sh
         run: sh tests/repository-identities.sh
+
+      - name: Check out the Drive command fixture
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: dilapidated-shed/cloud-storage-api
+          ref: 0d2db199567bcbf5cf33cf25f4d613b68d0a465c
+          path: _cloud-storage-test
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Drive registration, parser mode and checkout identity
+        shell: sh
+        run: |
+          export PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$PATH"
+          GREASE="$CATFOOD_TEST_STAGE_ONE" CLOUD_STORAGE_SOURCE="$GITHUB_WORKSPACE/_cloud-storage-test" \
+            "$CATFOOD_TEST_STAGE_ONE" tests/cloud-storage-delivery.grease
