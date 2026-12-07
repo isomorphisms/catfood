@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-4f343c535125-hetzner-x86_64
+repository	isomorphisms/catfood
+branch	sun/bc-cf08-s03-android-support-runtime
+pr	167
+trigger_commit	4f343c535125c81fb41b357d964076bff7087e50
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	hetzner-x86_64
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit 4f343c535125c81fb41b357d964076bff7087e50 on hetzner-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	runtime
+acceptance_action	sh followers/accept-x86.sh cloud
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	shared-portable
+superseded_by	catfood-f6fe58fb29bb-hetzner-x86_64
+follow_policy	exact
