@@ -1,0 +1,31 @@
+name: Reissue exact Gopeed Android acceptance artifacts
+on:
+  push:
+    branches: [codex/replay-gopeed-2be90]
+    paths: [android/acceptance/replay-gopeed.sh, .github/workflows/gopeed-artifact-replay.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2be90ca6a9b04b660d34f934874ed898fa1dd200
+          path: gopeed-source
+          persist-credentials: false
+      - name: Build the two source-bound archives and verify their install contracts
+        run: |
+          mkdir output
+          sh android/acceptance/replay-gopeed.sh gopeed-source output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gopeed-2be90ca6a9b0-packaged-${{ github.sha }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
