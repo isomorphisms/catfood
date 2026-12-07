@@ -57,6 +57,38 @@ else
     grep -F 'SDF build preflight blocked' "$temporary/err" >/dev/null
 fi
 [ ! -e "$temporary/home/code" ] && [ ! -e "$temporary/home/opt" ]
+# Mailbox inspection must work without a build toolchain or an unversioned Python.
+mail_bin=$temporary/mail-bin
+mkdir -p "$mail_bin" "$temporary/home/Mail" "$temporary/home/mail"
+for utility in awk dirname hostname id; do
+    ln -s "$(command -v "$utility")" "$mail_bin/$utility"
+done
+ln -s "$temporary/bin/uname" "$mail_bin/uname"
+shell=$(command -v sh)
+spool="$temporary/mailbox fixture"
+printf '%s\n' 'private body sentinel' > "$spool"
+mailbox_probe() {
+    env HOME="$temporary/home" PREFIX= TERMUX_VERSION= PATH="$mail_bin" \
+        "$shell" "$root/sdf/preflight.sh" mailbox "$1"
+}
+if mailbox_probe "$spool" >"$temporary/out" 2>"$temporary/err"; then exit 1; fi
+grep -F 'working Python 3.9+ required' "$temporary/err" >/dev/null
+grep -F "command:python3$(printf '\t')MISSING" "$temporary/out" >/dev/null
+printf '%s\n' '#!/bin/sh' 'echo 2.7.18' > "$mail_bin/python"
+printf '%s\n' '#!/bin/sh' 'echo 3.13.0' 'exit 1' > "$mail_bin/python3"
+chmod 0700 "$mail_bin/python" "$mail_bin/python3"
+if mailbox_probe "$spool" >"$temporary/out" 2>"$temporary/err"; then exit 1; fi
+grep -F 'working Python 3.9+ required' "$temporary/err" >/dev/null
+ln -s "$(command -v python3)" "$mail_bin/python3.13"
+mailbox_probe "$spool" >"$temporary/out" 2>"$temporary/err"
+grep -Fqx "mailbox_python$(printf '\t')$mail_bin/python3.13" "$temporary/out"
+grep -Fqx "readable_spool$(printf '\t')$spool" "$temporary/out"
+if grep -F 'private body sentinel' "$temporary/out" "$temporary/err"; then exit 1; fi
+if mailbox_probe "$temporary/absent" >"$temporary/out" 2>"$temporary/err"; then exit 1; fi
+grep -F 'spool absent or unreadable' "$temporary/err" >/dev/null
+[ "$(cat "$spool")" = 'private body sentinel' ]
+[ -d "$temporary/home/Mail" ] && [ -d "$temporary/home/mail" ]
+[ ! -e "$temporary/home/code" ] && [ ! -e "$temporary/home/opt" ]
 # The installer may never replace an old stable command with a bad download.
 mkdir -p "$temporary/home/opt/bin" "$temporary/home/bin"
 printf '%s\n' '#!/bin/sh' 'echo old-grease' > "$temporary/home/opt/bin/grease"

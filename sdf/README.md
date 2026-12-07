@@ -19,6 +19,14 @@ after the new native package passes its tests**. Other conflicting paths
 fail closed. Shell startup files are not edited. SDF is a shared
 system: one build job by default, at reduced scheduling priority.
 
+Inside the connected SDF shell, run `sh sdf/preflight.sh mailbox` from the
+verified Cat Food checkout to check the account's spool before inventorying
+mail. An optional absolute path selects a different spool. The preflight
+reports which interpreter actually executed a Python 3.9+ expression and
+checks whether the spool is a readable regular file. It does not require
+build tools, read message bodies, or change the mailbox. A live filing
+operation still requires separate delivery-lock and recovery qualification.
+
 ## First SDF run: Grease first (inside an already-connected SDF shell)
 
 This branch is a qualification candidate, not a proven installation. Check
