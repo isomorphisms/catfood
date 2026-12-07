@@ -15,11 +15,11 @@ required	yes
 action	follower target for Cat Food commit 18c93b5636ee2cbe0ab4f61a78a97e0da998b138 on phone; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	physical-device
 acceptance_action	./catfood && sh android/check.sh gaps phone
-state	pending
+state	superseded
 last_attempt_commit	-
 blocker	-
 evidence	-
 depends_on	-
 reason	android-artifact-and-device
-superseded_by	-
+superseded_by	catfood-e6a30f31cf38-phone
 follow_policy	exact

@@ -1,0 +1,19 @@
+schema	catfood-host-receipt-v1
+job_id	catfood-2be90ca6a9b0-github-x86_64-artifact
+repository	isomorphisms/catfood
+host_target	github-x86_64-artifact
+observed_os	Linux
+observed_release	Ubuntu-24.04
+observed_architecture	x86_64
+observed_abi	x86_64-linux-gnu
+observed_libc	glibc
+runtime_identity	github-artifact-validation
+cpu_identity	Intel(R) Xeon(R) 6975P-C
+observed_account	runner
+observed_hostname	ip-10-0-138-227
+storage_identity	/dev/mapper/cow-root:/
+source_revision	2be90ca6a9b04b660d34f934874ed898fa1dd200
+evidence_kind	artifact
+qualification_state	current
+observation_kind	live
+artifact_available_until	2027-03-07T18:25:33Z

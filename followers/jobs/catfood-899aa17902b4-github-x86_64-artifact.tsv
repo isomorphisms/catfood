@@ -15,11 +15,11 @@ required	yes
 action	follower target for Cat Food commit 899aa17902b488c95e0b50234bce468d107a7327 on github-x86_64-artifact; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	artifact
 acceptance_action	validate exact published artifact identity, hash, metadata, extraction, and install contract
-state	pending
+state	superseded
 last_attempt_commit	-
 blocker	-
 evidence	-
 depends_on	-
 reason	android-artifact-and-device
-superseded_by	-
+superseded_by	catfood-e6a30f31cf38-github-x86_64-artifact
 follow_policy	exact

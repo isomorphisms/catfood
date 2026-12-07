@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-2be90ca6a9b0-github-x86_64-artifact
+repository	isomorphisms/catfood
+branch	fix/android-gopeed-control
+pr	57
+trigger_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+leader_platform	phone
+leader_arch	armv7
+leader_evidence	-
+artifact	gopeed-2be90ca6a9b0-packaged-159ed065e3a42d40c30dd9c2093e0a6a22e529a6
+artifact_sha256	57af129662ebd94d940a05d29cdc9a4793cb87347aab5ab236d16dff2db27604
+follower_platform	github-x86_64-artifact
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit 2be90ca6a9b04b660d34f934874ed898fa1dd200 on github-x86_64-artifact; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	artifact
+acceptance_action	validate exact published artifact identity, hash, metadata, extraction, and install contract
+state	accepted
+last_attempt_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+blocker	-
+evidence	catfood-2be90ca6a9b0-github-x86_64-artifact.tsv
+depends_on	-
+reason	android-artifact-and-device
+superseded_by	-
+follow_policy	exact
