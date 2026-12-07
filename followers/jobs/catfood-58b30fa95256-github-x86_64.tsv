@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-58b30fa95256-github-x86_64
+repository	isomorphisms/catfood
+branch	qual/issue-85-owned-ick
+pr	173
+trigger_commit	58b30fa952561a749493db815270bafef2081ba8
+leader_platform	github-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	github-x86_64
+follower_arch	x86_64
+required	yes
+action	leader target for Cat Food commit 58b30fa952561a749493db815270bafef2081ba8 on github-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	runtime
+acceptance_action	sh followers/accept-x86.sh github
+state	pending
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	github-only
+superseded_by	-
+follow_policy	exact
