@@ -80,3 +80,17 @@ EXACT_SOURCE_SHA` resolves A1/C67 obligations against this matrix. It retains
 required, incompatible and unresolved companion cells without claiming that a
 build ran. See `docs/android-companion-builds.md`. Its output must be checked
 and bound by the shared AICI/Flexible Pipes producer before publication.
+
+## SDF for lightweight public demos
+
+Consider SDF first when a demo needs a public process and a small amount of
+persistent state. For an API-backed chatbot, SDF can handle requests and
+store state while the provider runs inference. For a polynomial renderer,
+bound the input size, render time, concurrency, and retained output before
+choosing a shared host. Keep training and sustained batch computation on a
+build or compute host.
+
+The project owns its service, limits, and cleanup. Before deployment, verify
+that the actual SDF account permits the intended public endpoint, process,
+and storage use. This placement preference does not provision the account or
+add an SDF workbench selector.

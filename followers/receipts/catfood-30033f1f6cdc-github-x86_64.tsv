@@ -1,0 +1,17 @@
+schema	aici-follower-receipt-v1
+job_id	catfood-30033f1f6cdc-github-x86_64
+repository	isomorphisms/catfood
+trigger_commit	30033f1f6cdc297920774e4cc3b3e6269def39f4
+follower_platform	github-x86_64
+follower_arch	x86_64
+acceptance_kind	runtime
+result	pass
+attempt_commit	30033f1f6cdc297920774e4cc3b3e6269def39f4
+os_runtime	Linux 7.0.0-1020-azure x86_64 GNU/Linux
+build_command	-
+test_command	provision exact worktree; verify current-head source equivalence and runtime assertions; run installed catfood-doctor and sh followers/accept-x86.sh github <worktree-at-30033f1f6cdc297920774e4cc3b3e6269def39f4>
+artifact	-
+artifact_sha256	-
+evidence_url	https://github.com/isomorphisms/catfood/actions/runs/46892218900
+recorded_at	2026-12-02T14:32:18Z
+note	GitHub-hosted x86-64 runtime follower; does not claim local/container, Hetzner, or physical Android acceptance.

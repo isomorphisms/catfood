@@ -58,24 +58,17 @@ printf '%s\n' 'Cat Food device classification and contradictory-override probes 
 # The C67 support-runtime observation binds the executable digest, not just
 # a jq-looking version string or a stale platform receipt.
 probe_root=$temporary/c67-probe
-mkdir -p "$probe_root/bin" "$probe_root/receipts"
-cat > "$probe_root/bin/jq" <<'EOF_JQ'
-#!/bin/sh
-printf '%s\n' jq-synthetic
-EOF_JQ
-chmod +x "$probe_root/bin/jq"
-probe_sha=$(sha256sum "$probe_root/bin/jq" | awk '{print $1}')
-printf 'jq\tfixture/jq\tsynthetic\tlinux-aarch64\tfile\thttps://example.invalid/jq\t%s\t-\t--version\tsynthetic\n' "$probe_sha" > "$temporary/binaries.tsv"
-printf 'schema\tcatfood-runtime-binary-v1\nplatform\tlinux-aarch64\nruntime_probe_result\tPASS\n' > "$probe_root/receipts/runtime-binary-linux-aarch64-jq.tsv"
-CATFOOD_TARGET=c67 CATFOOD_ROOT="$probe_root" CATFOOD_DEVICE_ID=synthetic-c67 \
-    CATFOOD_BINARY_MANIFEST="$temporary/binaries.tsv" PATH="$fake_bin:$PATH" \
-    sh "$root/android/record-c67-runtime.sh" >/dev/null
+. "$root/tests/runtime-binary-fixture.sh"
+catfood_runtime_fixture "$temporary/termux" aarch64
+export CATFOOD_TARGET=c67 CATFOOD_ROOT="$probe_root" CATFOOD_CACHE="$temporary/c67-cache" CATFOOD_DEVICE_ID=synthetic-c67
+sh "$root/install-binaries.sh" >/dev/null
+probe_sha=$(sha256sum "$PREFIX/bin/jq" | awk '{print $1}')
+sh "$root/android/record-c67-runtime.sh" >/dev/null
 grep -Fqx 'package_lane	arm64-v8a' "$probe_root/receipts/c67-runtime.tsv"
 grep -Fqx "native_probe_sha256$(printf '\t')$probe_sha" "$probe_root/receipts/c67-runtime.tsv"
-printf '\n# changed executable\n' >> "$probe_root/bin/jq"
-if CATFOOD_TARGET=c67 CATFOOD_ROOT="$probe_root" CATFOOD_DEVICE_ID=synthetic-c67 \
-    CATFOOD_BINARY_MANIFEST="$temporary/binaries.tsv" PATH="$fake_bin:$PATH" \
-    sh "$root/android/record-c67-runtime.sh" >"$temporary/digest.out" 2>&1; then
+grep -Fqx 'scope	synthetic' "$probe_root/receipts/c67-runtime.tsv"
+printf '\n# changed executable\n' >> "$PREFIX/bin/jq"
+if sh "$root/android/record-c67-runtime.sh" >"$temporary/digest.out" 2>&1; then
     printf '%s\n' 'C67 runtime observation accepted a changed executable' >&2; exit 1
 fi
-grep -F 'did NOT match' "$temporary/digest.out" >/dev/null
+grep -F 'runtime executable differs from its installation receipt' "$temporary/digest.out" >/dev/null

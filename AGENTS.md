@@ -6,6 +6,10 @@ Before changing this repository, read its README and repository-local documentat
 
 Keep this file repository-specific. Do not copy the shared `ai-ci` rulebook here.
 
+## RefC dependency freeze
+
+Keep existing RefC dependencies isolated and visible. New workbench and runtime code, interfaces, ABI commitments, fixtures and acceptance checks must work without RefC or a generated-C fallback. Remove an existing dependency when its direct backend supports the operation. The [freeze decision](https://github.com/isomorphisms/catfood/issues/19) applies across targets.
+
 ## Local checkout locations
 
 - Treat `tools.tsv` as repository inventory, not proof that a checkout exists on the current machine.

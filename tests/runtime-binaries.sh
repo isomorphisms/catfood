@@ -60,4 +60,59 @@ if CATFOOD_BINARY_PLATFORM=linux-x86_64    CATFOOD_BINARY_MANIFEST="$manifest"  
     exit 1
 fi
 
-printf '%s\n' 'runtime-binary contracts PASS'
+# Correct printed version with a failed process must stay failed.
+failing="$tmp/assets/failing-jq"
+printf '#!/bin/sh\nprintf "jq-9.8.7\\n"\nexit 7\n' > "$failing"
+failing_sha=$(sha256sum "$failing" | awk '{print $1}')
+sed -e "s|$tmp/assets/jq|$failing|" -e "s/$jq_sha/$failing_sha/" "$manifest" > "$tmp/failing.tsv"
+if CATFOOD_BINARY_MANIFEST="$tmp/failing.tsv" CATFOOD_ROOT="$tmp/failing-work" CATFOOD_CACHE="$tmp/failing-cache" \
+       sh "$root/install-binaries.sh" > "$tmp/failure.log" 2>&1; then
+    printf '%s\n' 'runtime-binary installer accepted exit seven with matching version' >&2
+    exit 1
+fi
+grep -F "asset $failing_sha, exit 7" "$tmp/failure.log" >/dev/null
+test ! -e "$tmp/failing-work/bin/jq"
+
+. "$root/tests/runtime-binary-fixture.sh"
+catfood_runtime_fixture "$tmp/c67" aarch64
+export CATFOOD_TARGET=c67
+export CATFOOD_BINARY_MANIFEST="$root/runtime-binaries.tsv"
+export CATFOOD_ROOT="$tmp/c67-work"
+export CATFOOD_CACHE="$tmp/c67-cache"
+install_c67() {
+    sh "$root/install-binaries.sh"
+}
+reject_c67() (
+    diagnostic=$1; shift
+    if env "$@" sh "$root/install-binaries.sh" > "$tmp/c67-failure.log" 2>&1; then
+        printf 'expected runtime-binary refusal: %s\n' "$diagnostic" >&2
+        exit 1
+    fi
+    grep -F "$diagnostic" "$tmp/c67-failure.log"
+)
+reject_c67 'contradicts observed android-aarch64' CATFOOD_BINARY_PLATFORM=linux-aarch64
+reject_c67 'requires declared Termux jq and Miller rows' CATFOOD_BINARY_MANIFEST="$manifest"
+reject_c67 'needs the declared Termux support package jq' CATFOOD_NO_PACKAGES=1
+[ ! -s "$CATFOOD_TEST_TERMUX_LOG" ]
+test ! -e "$CATFOOD_ROOT/bin/jq"
+
+install_c67 >/dev/null
+[ "$(readlink "$CATFOOD_ROOT/bin/jq")" = "$PREFIX/bin/jq" ]
+[ "$(readlink "$CATFOOD_ROOT/bin/mlr")" = "$PREFIX/bin/mlr" ]
+expected_package_installs=$(printf 'install -y jq\ninstall -y miller')
+[ "$(cat "$CATFOOD_TEST_TERMUX_LOG")" = "$expected_package_installs" ]
+c67_receipt=$CATFOOD_ROOT/receipts/runtime-binary-android-aarch64-jq.tsv
+cp "$c67_receipt" "$tmp/accepted-c67.tsv"
+install_c67 >/dev/null
+cmp "$tmp/accepted-c67.tsv" "$c67_receipt"
+CATFOOD_TEST_ELF_MACHINE=AArch64 install_c67 >/dev/null
+cmp "$tmp/accepted-c67.tsv" "$c67_receipt"
+reject_c67 'wrong ELF class or ABI' CATFOOD_TEST_ELF_MACHINE=ARM
+reject_c67 'wrong ELF loader: /lib/ld-linux-aarch64.so.1' CATFOOD_TEST_ELF_LOADER=/lib/ld-linux-aarch64.so.1
+reject_c67 'version probe exited 7' CATFOOD_TEST_JQ_VERSION_EXIT=7
+printf '\n# changed jq package executable\n' >> "$PREFIX/bin/jq"
+reject_c67 'package byte verification failed'
+cmp "$tmp/accepted-c67.tsv" "$c67_receipt"
+[ "$(cat "$CATFOOD_TEST_TERMUX_LOG")" = "$expected_package_installs" ]
+
+printf '%s\n' 'runtime-binary contracts PASS (Linux and modeled Termux)'

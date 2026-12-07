@@ -8,6 +8,7 @@ tests/repository-identities.sh	test	sh	Offline stage-zero checkout identity and 
 check-manifest.sh	stage-zero	sh	Validates the workbench feed before workspace mutation
 provision.sh	stage-zero	sh	Dispatches runtime-only Android delivery before host provisioning
 install-binaries.sh	stage-zero	sh	Installs verified prebuilt jq and Miller binaries before consumers need them
+android/runtime-support.sh	stage-zero	sh	Inspects declared Termux support packages and runs their runtime probes before Grease
 install-lua.sh	stage-zero	sh	Establishes the packaged Lua runtime before Grease can be assumed
 android/check.sh	stage-zero	sh	Validates total Android inventory coverage and package metadata
 android/target.sh	stage-zero	sh	Identity is checked before Grease delivery
@@ -34,6 +35,7 @@ tests/targets.sh	test	sh	Target selection fixtures
 tests/android-delivery.sh	test	sh	Whole-inventory Android runtime delivery fixtures
 tests/android-crawlspace.sh	test	sh	Crawl Space exact-build delivery, bootstrap, and no-device-build fixtures
 tests/runtime-binaries.sh	test	sh	Pinned runtime-binary digest, install, and ownership fixtures
+tests/runtime-binary-fixture.sh	test	sh	Synthetic Termux package manager and executable metadata fixtures
 tests/lua.sh	test	sh	Lua package acquisition, semantic smoke, parse smoke, and link ownership fixtures
 update-tools.ysh	grease	ysh	Repository feed after the Grease bootstrap
 gopeed.ysh	grease	ysh	User-facing Gopeed REST client after the Grease bootstrap

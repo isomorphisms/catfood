@@ -2,26 +2,16 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+. "$root/android/target.sh"
+. "$root/android/content.sh"
+. "$root/android/runtime-support.sh"
 manifest=${CATFOOD_BINARY_MANIFEST:-"$root/runtime-binaries.tsv"}
 workspace=${CATFOOD_ROOT:-"$HOME/opt"}
 cache=${CATFOOD_CACHE:-"${XDG_CACHE_HOME:-$HOME/.cache}/catfood"}
-platform=${CATFOOD_BINARY_PLATFORM:-}
-
-# These rows are direct runtime assets. Unsupported platforms fail closed:
-# never substitute a source build or an unpinned package-manager copy.
-if [ -z "$platform" ]; then
-    os=$(uname -s 2>/dev/null || printf '%s\n' unknown)
-    machine=$(uname -m 2>/dev/null || printf '%s\n' unknown)
-    case "$os:$machine" in
-        Linux:armv7*|Linux:armv8l|Linux:arm) platform=linux-armv7 ;;
-        Linux:aarch64|Linux:arm64) platform=linux-aarch64 ;;
-        Linux:x86_64|Linux:amd64) platform=linux-x86_64 ;;
-        Linux:riscv64) platform=linux-riscv64 ;;
-        *)
-            printf 'Cat Food has no pinned runtime-binary row for %s/%s\n' "$os" "$machine" >&2
-            exit 2
-            ;;
-    esac
+platform=$(catfood_runtime_platform)
+if [ -n "${CATFOOD_BINARY_PLATFORM:-}" ] && [ "$CATFOOD_BINARY_PLATFORM" != "$platform" ]; then
+    printf 'runtime-binary platform override %s contradicts observed %s\n' "$CATFOOD_BINARY_PLATFORM" "$platform" >&2
+    exit 2
 fi
 
 [ -f "$manifest" ] || {
@@ -29,6 +19,15 @@ fi
     exit 2
 }
 
+case $platform in
+    android-*)
+        catfood_termux_manifest "$platform" "$manifest" || {
+            printf 'Cat Food requires declared Termux jq and Miller rows for %s\n' "$platform" >&2
+            exit 2
+        }
+        catfood_termux_require_package_manager
+        ;;
+esac
 mkdir -p "$workspace/bin" "$workspace/packages/runtime-binaries" "$workspace/receipts" "$cache/runtime-binaries"
 tab=$(printf '\t')
 
@@ -64,8 +63,6 @@ ensure_runtime_command() {
     }
 }
 
-ensure_runtime_command curl curl
-
 safe_destination() {
     destination=$1
     if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
@@ -76,9 +73,55 @@ safe_destination() {
         case "$existing" in
             "$workspace/packages/runtime-binaries/"*) return 0 ;;
         esac
+        if [ -n "${2:-}" ] && [ "$existing" = "$2" ]; then
+            return 0
+        fi
     fi
     printf '%s exists and is not owned by Cat Food runtime binaries; leaving it alone\n' "$destination" >&2
     exit 4
+}
+
+expose_runtime() {
+    if [ -L "$2" ] && [ "$(readlink "$2")" = "$1" ]; then
+        return
+    fi
+    ln -s "$1" "$2.tmp.$$"
+    mv -fT "$2.tmp.$$" "$2"
+}
+
+install_termux_runtime() (
+    termux_command=$1 termux_package=$2
+    installed_binary=$PREFIX/bin/$termux_command
+    termux_destination=$workspace/bin/$termux_command
+    termux_receipt=$workspace/receipts/runtime-binary-$platform-$termux_command.tsv
+    safe_destination "$termux_destination" "$installed_binary"
+    if [ ! -e "$installed_binary" ] && [ ! -L "$installed_binary" ] &&
+       ! catfood_termux_package_status "$termux_package" >/dev/null 2>&1; then
+        if [ "${CATFOOD_NO_PACKAGES:-0}" = 1 ] || [ ! -x "$PREFIX/bin/pkg" ]; then
+            printf 'Cat Food needs the declared Termux support package %s\n' "$termux_package" >&2
+            return 2
+        fi
+        printf '%-24s pkg %s for %s\n' "$termux_command" "$termux_package" "$platform"
+        "$PREFIX/bin/pkg" install -y "$termux_package"
+    fi
+    observation=$(catfood_termux_observe "$termux_command" "$termux_package" "$platform" "$manifest")
+    expose_runtime "$installed_binary" "$termux_destination"
+    printf '%s\n' "$observation" > "$termux_receipt.tmp.$$"
+    mv -f "$termux_receipt.tmp.$$" "$termux_receipt"
+)
+
+probe_runtime() {
+    probe_output=$("$1" "$probe_arg" 2>&1) || {
+        probe_exit=$?
+        printf '%s runtime probe failed on %s (asset %s, exit %s): %s\n' \
+            "$command" "$platform" "$sha256" "$probe_exit" "$probe_output" >&2
+        return 3
+    }
+    printf '%s\n' "$probe_output" | grep -F "$probe_contains" >/dev/null 2>&1 || {
+        printf '%s runtime probe returned an unexpected version on %s (asset %s): %s\n' \
+            "$command" "$platform" "$sha256" "$probe_output" >&2
+        return 3
+    }
 }
 
 matched=0
@@ -87,6 +130,9 @@ while IFS="$tab" read -r command source version row_platform mode url sha256 ent
     [ "$row_platform" = "$platform" ] || continue
     matched=1
 
+    case "$platform" in
+        android-*) install_termux_runtime "$command" "$url"; continue ;;
+    esac
     case "$mode" in
         file) ;;
         tar.gz) ensure_runtime_command tar tar ;;
@@ -101,18 +147,20 @@ while IFS="$tab" read -r command source version row_platform mode url sha256 ent
     marker="$package_dir/asset.sha256"
     destination="$workspace/bin/$command"
     receipt="$workspace/receipts/runtime-binary-$platform-$command.tsv"
+    download="$cache/runtime-binaries/$command-$version-$platform-$sha256"
+    safe_destination "$destination"
 
     current=0
     if [ -x "$binary" ] && [ -f "$marker" ] && grep -Fqx "$sha256" "$marker"; then
-        probe_output=$("$binary" "$probe_arg" 2>&1 || :)
-        if printf '%s\n' "$probe_output" | grep -F "$probe_contains" >/dev/null 2>&1; then
+        if [ "$mode" != file ] || verify_sha256 "$sha256" "$binary" 2>/dev/null; then
+            probe_runtime "$binary"
             current=1
         fi
     fi
 
     if [ "$current" -eq 0 ]; then
-        download="$cache/runtime-binaries/$command-$version-$platform-$sha256"
         if [ ! -f "$download" ] || ! verify_sha256 "$sha256" "$download"; then
+            ensure_runtime_command curl curl
             temporary_download=$download.tmp.$$
             rm -f "$temporary_download"
             printf '%-24s fetch %s %s for %s\n' "$command" "$source" "$version" "$platform"
@@ -143,13 +191,7 @@ while IFS="$tab" read -r command source version row_platform mode url sha256 ent
         esac
         chmod 0755 "$staging/$command"
 
-        probe_output=$("$staging/$command" "$probe_arg" 2>&1) || {
-            printf '%s runtime probe failed on %s\n' "$command" "$platform" >&2
-            rm -rf "$staging"
-            exit 3
-        }
-        printf '%s\n' "$probe_output" | grep -F "$probe_contains" >/dev/null 2>&1 || {
-            printf '%s runtime probe returned an unexpected version on %s: %s\n' "$command" "$platform" "$probe_output" >&2
+        probe_runtime "$staging/$command" || {
             rm -rf "$staging"
             exit 3
         }
@@ -176,9 +218,7 @@ while IFS="$tab" read -r command source version row_platform mode url sha256 ent
         printf '%-24s current %s %s\n' "$command" "$version" "$platform"
     fi
 
-    safe_destination "$destination"
-    rm -f "$destination"
-    ln -s "$binary" "$destination"
+    expose_runtime "$binary" "$destination"
 done < "$manifest"
 
 [ "$matched" -eq 1 ] || {

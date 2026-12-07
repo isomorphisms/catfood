@@ -23,6 +23,9 @@ trap cleanup EXIT HUP INT TERM
 same_repository_url https://github.com/isomorphisms/ib.git https://github.com/dilapidated-shed/ib.git
 same_repository_url git@github.com:isomorphisms/ib.git ssh://git@github.com/dilapidated-shed/ib.git
 same_repository_url https://github.com/isomorphisms/analytic-continuation.git https://github.com/isomorphismes/holomorphic.git
+for former in isomorphisms dilapidated-shed; do
+    same_repository_url "https://github.com/$former/idris-arm-backend.git" https://github.com/fuego-ironworks/idris-arm-backend.git
+done
 if same_repository_url https://github.com/unrelated/ib.git https://github.com/dilapidated-shed/ib.git; then
     echo 'unrelated owner was accepted' >&2
     exit 1
