@@ -12,6 +12,12 @@ Start with `./catfood --help` or `./catfood where` to inspect the commands and v
 ./catfood
 ```
 
+Maintained Android consumers can classify supplied identity properties with
+`./catfood classify-android-target` and obtain a source-bound, operation-scoped
+profile with `./catfood android-profile`. See the
+[profile contract](android/profiles/README.md). Neither command probes,
+provisions, or accepts a physical device.
+
 The entrypoint selects a device profile or workbench role:
 
 - `phone`: observed MIRO A1 phone, ARMv7 Android runtime delivery;
@@ -152,7 +158,7 @@ status does not mean a successful install or live provider check. The existing
 `idric-cli` Android delivery row remains `gap:android-package-missing`
 for both A1 ARM32 and C67 ARM64.
 
-Android product commands come only from successfully installed runtime packages. After the delivered Grease package makes YSH available, the Cat Food control plane itself also installs its small `gopeed` REST client and the `gdl` / `go_down_load` aliases from the checked-out Cat Food version. It also installs pinned csvkit 2.2.0 into `~/opt/packages/csvkit` from binary Python wheels only and exposes the upstream `csv*`, `in2csv`, and `sql2csv` commands under `~/opt/bin`; the Termux Python/pip prerequisites are installed without recommended compiler packages. These helpers are convenience software, not Android product-delivery evidence. `android/delivery.tsv` therefore continues to describe only the maintained product inventory and its explicit gaps.
+Android product commands come only from successfully installed runtime packages. After the delivered Grease package makes YSH available, the Cat Food control plane itself also installs its small `gopeed` REST client and the `gdl` / `go_down_load` aliases from the checked-out Cat Food version. For the optional Python 3 CSV commands, use `CATFOOD_INSTALL_CSVKIT=1 ./catfood` during full device provisioning. This installs csvkit 2.2.0 from binary wheels and exposes its commands under the selected installation root’s `bin` directory. See [csvkit](docs/help/csvkit.md). These helpers are convenience software, not Android product-delivery evidence. `android/delivery.tsv` therefore continues to describe only the maintained product inventory and its explicit gaps.
 
 ## Non-root Idriç workspace
 

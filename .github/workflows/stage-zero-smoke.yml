@@ -49,6 +49,9 @@ jobs:
       - name: Exercise cloud and generic Termux entrypoints
         shell: sh
         run: sh tests/entrypoint.sh
+      - name: Exercise optional Android csvkit provisioning
+        shell: sh
+        run: sh tests/optional-csvkit.sh
       - name: Verify transferred repository identity and updates
         shell: sh
         run: sh tests/repository-identities.sh

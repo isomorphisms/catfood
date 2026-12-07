@@ -15,11 +15,11 @@ required	yes
 action	leader target for Cat Food commit a34370c4b9eb8b9e980b330a124467c46e0bd3d5 on container-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	runtime
 acceptance_action	sh followers/accept-x86.sh container
-state	pending
+state	superseded
 last_attempt_commit	-
 blocker	-
 evidence	-
 depends_on	-
 reason	shared-portable
-superseded_by	-
+superseded_by	catfood-899aa17902b4-container-x86_64
 follow_policy	exact

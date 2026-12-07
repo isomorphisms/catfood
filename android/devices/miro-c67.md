@@ -242,6 +242,16 @@ Android 14 rejected a writable DEX path and `rish` removed write permission
 before loading. Shizuku supplies Android shell authority, not root; reads such
 as `/proc/swaps` and some sysfs details can still be denied.
 
+Use the existing Cat Food entrypoint with `installed-android-apk org.algebraicvarietyexplorer`
+to identify the Explorer APK installed for the active Android user. The command
+reports the base APK path, SHA-256 and byte count, the number of installed split
+APKs, the Android user and the lookup authority. If the split count is nonzero,
+the reported digest and size cover only the base component.
+It tries Termux first and then the private C67 rish bundle above. A writable
+rish DEX, unavailable Shizuku shell, or missing Android package path returns a
+failure. The SHA-256 identifies the APK bytes. A host verifier can read the public
+signing certificate from those bytes when checking update compatibility.
+
 ## C67 APK producer baseline
 
 There is now enough physical information to begin C67-native APK work.

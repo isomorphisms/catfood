@@ -142,6 +142,27 @@ catfood_verify_workbench_target() {
         return 2
     fi
 }
+# Resolve the existing prefix before creating any missing runtime directories.
+# Use physical paths so Android's /data/data alias and private symlinks work.
+catfood_android_private_root() (
+    cf_private=$(CDPATH='' cd -P -- "$1" && pwd -P) || return 1
+    cf_ancestor=$2
+    case $cf_ancestor in /*) ;; *) return 1 ;; esac
+    cf_suffix=
+    while [ ! -d "$cf_ancestor" ]; do
+        [ ! -e "$cf_ancestor" ] && [ ! -L "$cf_ancestor" ] || return 1
+        case ${cf_ancestor##*/} in
+            ''|.) ;;
+            ..) return 1 ;;
+            *) cf_suffix=/${cf_ancestor##*/}$cf_suffix ;;
+        esac
+        cf_ancestor=${cf_ancestor%/*}
+        cf_ancestor=${cf_ancestor:-/}
+    done
+    cf_ancestor=$(CDPATH='' cd -P -- "$cf_ancestor" && pwd -P) || return 1
+    cf_resolved=$cf_ancestor$cf_suffix
+    case $cf_resolved in "$cf_private"/*) printf '%s\n' "$cf_resolved" ;; *) return 1 ;; esac
+)
 catfood_android_device_id() {
     # Local per-installation identity, shared with inventory; never copy between
     # handsets. This alias is not a hardware serial or attestation.

@@ -71,6 +71,16 @@ deleting a maintained cell fails reconciliation rather than shrinking the
 matrix. `host-matrix [TRIGGER]` renders these retained records plus exact
 follower jobs for the trigger in this same stable 21-column form.
 
+The `github-netbsd-dmd-objects` row records a GitHub Ubuntu build targeting
+NetBSD amd64. The digest belongs to the downloadable qualification evidence
+ZIP. Its `results.tsv` records passing BetterC and normal-D objects, the patched
+druntime body and ELF64 x86-64 inspection of every archive member. The
+outer-archive `readelf` probe failed. The retained per-member format listing
+provides the object evidence. The producer records
+complete druntime, Phobos linkage, native ABI and native execution as
+`NOT_RUN`. The SDF GDC compiler and complete Grease rows have separate
+prerequisites. [Producer qualification](https://github.com/isomorphisms/ick/actions/runs/37214402944)
+
 The retained cell records describe source and evidence obligations; their
 implementation names, source pins, archive hashes and availability fields do
 not independently approve a managed runtime. No applicable independently

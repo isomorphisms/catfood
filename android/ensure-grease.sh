@@ -9,13 +9,13 @@ target=$(catfood_detect_android_target)
 case $target in phone|c67|tablet) ;; *) fail 'known Android device identity required';; esac
 if [ -n "${CATFOOD_TARGET:-}" ] && [ "$CATFOOD_TARGET" != "$target" ]; then fail 'requested target differs from observed device'; fi
 catfood_android_require_device "$target"
-sh "$root/android/ensure-transfer-support.sh"
 case ${PREFIX:-} in /data/data/com.termux/files/usr) ;; *) fail 'ordinary Termux context required';; esac
 case ${CATFOOD_ROOT:-$HOME/opt} in /*) ;; *) fail 'installation root must be absolute';; esac
-workspace=${CATFOOD_ROOT:-$HOME/opt}
+workspace=$(catfood_android_private_root "$PREFIX/.." "${CATFOOD_ROOT:-$HOME/opt}") ||
+    fail 'runtime root must resolve to Termux-private storage'
 mkdir -p "$workspace"
-workspace=$(CDPATH='' cd -- "$workspace" && pwd -P)
-case $workspace in /data/data/com.termux/files/*) ;; *) fail 'runtime root must resolve to Termux-private storage';; esac
+[ -w "$workspace" ] && [ -x "$workspace" ] || fail 'runtime root is not writable or accessible'
+sh "$root/android/ensure-transfer-support.sh"
 for utility in awk grep od xargs readlink mktemp timeout; do
     command -v "$utility" >/dev/null 2>&1 || fail "missing stage-zero utility: $utility"
 done

@@ -15,7 +15,7 @@ mkdir -p "$catfood/android" "$aici/android-signing" "$work/bin" "$work/delivery"
 cp "$root/catfood" "$root/repository-aliases.tsv" "$catfood/"
 mkdir "$catfood/ci"
 cp "$root/ci/repositories.sh" "$catfood/ci/"
-cp "$root/android/check-apk-native.pi" "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
+cp "$root/android/apk-builds.tsv" "$root/android/check-apk-native.pi" "$root/android/acquire-apk.grease" "$root/android/application-targets.tsv" "$root/android/target.sh" "$catfood/android/"
 git -C "$aici" init -q
 git -C "$aici" remote add origin https://github.com/isomorphisms/ai-ci.git
 cat > "$aici/android-signing/check-delivery.grease" <<'VERIFIER'
@@ -61,7 +61,7 @@ var index = "$catfood/android/apk-delivery.tsv"
 head -n 1 "$root/android/apk-delivery.tsv" > "$index"
 
 commit_index() {
-    git -C "$catfood" add android/apk-delivery.tsv android/application-targets.tsv android/check-apk-native.pi
+    git -C "$catfood" add android/apk-delivery.tsv android/apk-builds.tsv android/application-targets.tsv android/check-apk-native.pi
     git -C "$catfood" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
 }
 
@@ -103,8 +103,29 @@ PYTHONPATH='' ithon "$root/android/check-apk-native.pi" "$work/sectionless.apk" 
 grep -Fx "$(printf 'native_elf_members\t1')" "$work/result" >/dev/null
 
 git -C "$catfood" init -q
+head -n 1 "$root/android/apk-builds.tsv" > "$catfood/android/apk-builds.tsv"
 commit_index
 expect_failure MISSING_DELIVERY "$source"
+grep -Fx "$(printf 'next_action\tobtain-exact-producer-output')" "$work/error" >/dev/null
+mkdir -p "$catfood/android/qualification"
+printf 'repository\t%s\nsource_commit\t%s\nmiro_c67_apk_sha256\t%s\n' "$repo" "$source" "$digest" > "$catfood/android/qualification/fixture.tsv"
+git -C "$catfood" add android/qualification/fixture.tsv
+printf '%s\t%s\tc67\t%s\t%s\n' "$repo" "$source" "$digest" android/qualification/fixture.tsv >> "$catfood/android/apk-builds.tsv"
+commit_index
+expect_failure MISSING_DELIVERY "$source"
+grep -Fx "$(printf 'candidate_state\tBUILT_BUT_UNPUBLISHED')" "$work/error" >/dev/null
+cp "$catfood/android/qualification/fixture.tsv" "$work/witness"
+sed "s/$digest/invalid-digest/" "$work/witness" > "$catfood/android/qualification/fixture.tsv"
+git -C "$catfood" add android/qualification/fixture.tsv
+commit_index
+expect_failure INVALID_BUILD_RECORD "$source"
+cp "$work/witness" "$catfood/android/qualification/fixture.tsv"
+git -C "$catfood" add android/qualification/fixture.tsv
+commit_index
+expect_failure MISSING_DELIVERY "$old_source"
+grep -Fx "$(printf 'candidate_state\tSTALE_SOURCE')" "$work/error" >/dev/null
+expect_failure MISSING_DELIVERY "$source" phone
+grep -Fx "$(printf 'next_action\tobtain-exact-producer-output')" "$work/error" >/dev/null
 printf '%s\t%s\tc67\t%s\t7\t%s\t%s\t%s\t%s\t%s\n' \
     "$repo" "$source" "$package" "$producer" "$verifier" "$digest" "$size" "$url" > "$work/row"
 cat "$work/row" >> "$index"
@@ -126,6 +147,7 @@ rm "$work/bin/readelf"
 expect_failure MISSING_DELIVERY "$source" phone
 mv "$served" "$work/unavailable.apk"
 expect_failure APK_UNRETRIEVABLE "$source"
+grep -Fx "$(printf 'publication_state\tPUBLISHED_BUT_UNRETRIEVABLE')" "$work/error" >/dev/null
 mv "$work/unavailable.apk" "$served"
 head -n 1 "$root/android/apk-delivery.tsv" > "$index"
 awk -F '\t' -v OFS='\t' '{$4="org.other"; print}' "$work/row" >> "$index"

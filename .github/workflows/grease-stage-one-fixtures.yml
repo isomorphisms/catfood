@@ -13,9 +13,12 @@ on:
       - catfood
       - android/check-apk-native.pi
       - android/acquire-apk.grease
+      - android/apk-builds.tsv
+      - android/installed-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
       - tests/android-apk-acquisition.grease
+      - tests/android-installed-apk.grease
       - .github/workflows/grease-stage-one-fixtures.yml
   pull_request:
     paths:
@@ -28,9 +31,12 @@ on:
       - catfood
       - android/check-apk-native.pi
       - android/acquire-apk.grease
+      - android/apk-builds.tsv
+      - android/installed-apk.grease
       - android/apk-delivery.tsv
       - android/application-targets.tsv
       - tests/android-apk-acquisition.grease
+      - tests/android-installed-apk.grease
       - .github/workflows/grease-stage-one-fixtures.yml
 
 permissions:
@@ -88,6 +94,7 @@ jobs:
           PATH="$(dirname "$CATFOOD_TEST_STAGE_ONE"):$GITHUB_WORKSPACE/.ithon:$PATH"
           export PATH
           "$CATFOOD_TEST_STAGE_ONE" tests/android-apk-acquisition.grease
+          "$CATFOOD_TEST_STAGE_ONE" tests/android-installed-apk.grease
       - name: Exercise positive transfers and hostile origins with Grease
         shell: sh
         run: sh tests/repository-identities.sh

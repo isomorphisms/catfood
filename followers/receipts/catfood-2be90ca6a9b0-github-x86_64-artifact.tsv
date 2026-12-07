@@ -1,0 +1,17 @@
+schema	aici-follower-receipt-v1
+job_id	catfood-2be90ca6a9b0-github-x86_64-artifact
+repository	isomorphisms/catfood
+trigger_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+follower_platform	github-x86_64-artifact
+follower_arch	x86_64
+acceptance_kind	artifact
+result	pass
+attempt_commit	2be90ca6a9b04b660d34f934874ed898fa1dd200
+os_runtime	Ubuntu 24.04, x86_64, GitHub-hosted artifact verification
+build_command	sh android/acceptance/replay-gopeed.sh gopeed-source output
+test_command	sh android/acceptance/replay-gopeed.sh gopeed-source output; gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/published.zip"; diff -qr output verified; (cd verified && for digest in *.sha256; do sha256sum -c "$digest"; done)
+artifact	gopeed-2be90ca6a9b0-packaged-159ed065e3a42d40c30dd9c2093e0a6a22e529a6
+artifact_sha256	57af129662ebd94d940a05d29cdc9a4793cb87347aab5ab236d16dff2db27604
+evidence_url	https://github.com/isomorphisms/catfood/actions/runs/47890456490/artifacts/16092504467
+recorded_at	2026-12-07T18:42:10Z
+note	Packaging commit 159ed065e3a42d40c30dd9c2093e0a6a22e529a6. Original Actions artifact 10559881567 omitted gopeed.ysh on both targets. The corrected archive filenames and metadata bind source and packaging revisions independently. Scope is artifact and install contract only.

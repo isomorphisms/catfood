@@ -45,6 +45,10 @@ reject 'target mismatch' CATFOOD_TARGET=c67 CATFOOD_TEST_DEVICE=TAB_P10_ROW CATF
 reject 'unknown Android identity' CATFOOD_TARGET=tablet CATFOOD_TEST_DEVICE=Other CATFOOD_TEST_MODEL=Other CATFOOD_TEST_ABI=arm64-v8a
 reject 'cannot be selected as a build workbench' CATFOOD_TARGET=cloud
 expect c67 CATFOOD_TARGET=c67 CATFOOD_TEST_DEVICE=Miro_C67 CATFOOD_TEST_MODEL='Miro C67' CATFOOD_TEST_ABI=arm64-v8a
+[ "$(sh "$root/catfood" classify-android-target '' 'MIRO A1' armeabi-v7a)" = phone ]
+[ "$(CATFOOD_TARGET=tablet sh "$root/catfood" classify-android-target Miro_C67 'Miro C67' arm64-v8a)" = c67 ]
+if sh "$root/catfood" classify-android-target Miro_C67 TAB_P10 arm64-v8a >"$temporary/out" 2>"$temporary/err"; then exit 1; fi
+grep -F 'conflicting Android identity properties' "$temporary/err" >/dev/null
 # Explicit host planning selections work; host absence never proves cloud.
 [ "$(CATFOOD_TARGET=container sh "$root/catfood" --target)" = container ]
 [ "$(CATFOOD_TARGET=hetzner sh "$root/catfood" --target)" = cloud ]
@@ -99,3 +103,36 @@ for package in us.sliide.harp com.particlenews.newsbreak com.huub.flamingo; do
 done
 if "$root/catfood" quiet plan tablet || "$root/catfood" quiet plan c67 other; then exit 1; fi
 printf '%s\n' 'MIRO first-run policy tier and protected-package checks pass'
+
+# Refusal must precede package acquisition even for a recognized phone.
+cat > "$fake_bin/sh" <<'EOF'
+#!/bin/sh
+case ${1:-} in
+    */ensure-transfer-support.sh) touch "$CATFOOD_TEST_SUPPORT_CALLED"; exit 90 ;;
+esac
+exec /bin/sh "$@"
+EOF
+chmod +x "$fake_bin/sh"
+if env PREFIX=/data/data/com.termux/files/usr PATH="$fake_bin:$PATH" CATFOOD_TARGET=phone \
+    CATFOOD_ROOT="$temporary/outside/not-created" CATFOOD_TEST_SUPPORT_CALLED="$temporary/support-called" \
+    sh "$root/catfood" ensure-grease > "$temporary/private.out" 2> "$temporary/private.err"; then
+    echo 'invalid Grease destination accepted' >&2; exit 1
+fi
+grep -F 'Termux-private storage' "$temporary/private.err" >/dev/null
+test ! -e "$temporary/support-called"
+test ! -e "$temporary/outside/not-created"
+
+. "$root/android/target.sh"
+mkdir -p "$temporary/private/user files" "$temporary/public"
+ln -s "$temporary/private" "$temporary/private-alias"
+ln -s "$temporary/public" "$temporary/private/shared"
+ln -s "$temporary/missing" "$temporary/private/dangling"
+result=$(catfood_android_private_root "$temporary/private" "$temporary/private-alias/user files/opt/bin")
+test "$result" = "$temporary/private/user files/opt/bin"
+test ! -e "$result"
+for requested in "$temporary/private/shared/new" "$temporary/private/dangling/new" "$temporary/public"; do
+    if catfood_android_private_root "$temporary/private" "$requested" > "$temporary/resolved"; then
+        echo 'nonprivate runtime root accepted' >&2; exit 1
+    fi
+    test ! -s "$temporary/resolved"
+done

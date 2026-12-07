@@ -53,6 +53,13 @@ Cat Food may expose a control-plane helper from its own checked-out version afte
 
 Device profiles identify model facts; ABI lanes identify artifacts. Neither establishes a physical-instance run. `package-restrictions.tsv` retains package-specific device requirements (currently the Mali-G57 acceptance runner).
 
+[`profiles/`](profiles/README.md) contains the source-bound machine-readable
+profiles for A1, C67, and TAB_P10. `./catfood android-profile` projects only the
+facts required by a named operation and fails on missing, stale, wrong-scope,
+wrong-instance, or conflicting evidence before effects. The separate
+`android-profile-request` adapter binds one maintained diagnostic request to
+the exact profile and approved-obligation bytes before command preparation.
+
 - [MIRO C67 physical profile](devices/miro-c67.md) — physical Android 14 /
   API 34, arm64-v8a with 32-bit compatibility, MT6765/Cortex-A53, PowerVR
   GE8320, 720x1600 at 60/90 Hz, and retained peripheral observations.
@@ -83,7 +90,12 @@ total uncompressed native bytes. Pre-strip sizes must come from the producer.
 Only a successful call prints `apk_path` and the bound receipt. Use those
 bytes for handoff and verify the digest again at the attachment boundary.
 `MISSING_DELIVERY` means the exact requested producer output is needed. The
-consumer can send that status to the build coordinator. A file from an earlier
+consumer can send that status to the build coordinator. When a reviewed build is
+recorded in `apk-builds.tsv`, the diagnostic includes `BUILT_BUT_UNPUBLISHED`
+and its evidence path. If only other source revisions are known for that target,
+it reports `STALE_SOURCE`. An indexed asset that fails retrieval reports
+`PUBLISHED_BUT_UNRETRIEVABLE`. The build catalog never supplies a download
+or confers producer acceptance. A file from an earlier
 call has no bearing on the result of a later request.
 
 ## Evidence boundaries
@@ -175,3 +187,10 @@ After installation, `android/acceptance/ish-installed.grease` accepts exactly
 `phone|c67|tablet` and an absolute, observed installed workspace. Run it with
 the delivered Grease command. It executes the runtime and writes a separate
 instance-bound receipt; a passing host artifact test cannot substitute for it.
+
+
+`catfood inspect` records bounded, read-only hardware and storage observations
+for the locally observed Android target. Mount visibility, command discovery
+and package listings have separate evidence fields. A storage alias or a
+visible mount alone cannot establish SD card presence. The inspection records
+timestamps and firmware observations and leaves physical runtime acceptance open.

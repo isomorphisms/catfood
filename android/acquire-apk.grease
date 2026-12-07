@@ -34,7 +34,43 @@ var row = $(printf '%s\n' "$index" | awk -F '\t' -v repository="$repository" -v 
     END { if (count == 1) print row; else if (count) print "AMBIGUOUS_DELIVERY" }
 ')
 case "$row" in
-    '') fail MISSING_DELIVERY ;;
+    '')
+        # A build receipt explains a gap; it can never resolve to an APK path.
+        var builds = $(git -C "$catfood" show "$catfood_sha:android/apk-builds.tsv")
+        var gap = $(printf '%s\n' "$builds" "$index" | awk -F '\t' -v repo="$repository" -v source="$source_sha" -v target="$target" '
+            $1 == repo && $3 == target {
+                if ($2 != source) other = 1
+                else if (NF == 5) {
+                    count++
+                    if (length($4) != 64 || $4 !~ /^[0-9a-f]+$/ || $5 !~ /^android\/qualification\/[a-z0-9-]+\.tsv$/) invalid = 1
+                    digest = $4
+                    evidence = $5
+                }
+            }
+            END {
+                if (invalid) print "INVALID_BUILD_RECORD"
+                else if (count > 1) print "AMBIGUOUS_BUILD"
+                else if (count == 1) printf "candidate_state\tBUILT_BUT_UNPUBLISHED\napk_sha256\t%s\nevidence\t%s\nnext_action\tpublish-reviewed-candidate", digest, evidence
+                else if (other) print "candidate_state\tSTALE_SOURCE\nnext_action\tobtain-requested-source"
+                else print "next_action\tobtain-exact-producer-output"
+            }
+        ')
+        case "$gap" in AMBIGUOUS_BUILD|INVALID_BUILD_RECORD) fail "$gap" ;; esac
+        var evidence = $(printf '%s\n' "$gap" | awk -F '\t' '$1 == "evidence" { print $2 }')
+        if (evidence !== '') {
+            var built_hash = $(printf '%s\n' "$gap" | awk -F '\t' '$1 == "apk_sha256" { print $2 }')
+            try { git -C "$catfood" show "$catfood_sha:$evidence" | awk -F '\t' -v repo="$repository" -v source="$source_sha" -v target="$target" -v digest="$built_hash" '
+                BEGIN { device = (target == "phone" ? "miro_a1" : "miro_c67") }
+                $1 == "repository" { repos++; r = $2 }
+                $1 == "source_commit" { sources++; s = $2 }
+                $1 == device "_apk_sha256" { hashes++; h = $2 }
+                END { exit !(repos == 1 && r == repo && sources == 1 && s == source && hashes == 1 && h == digest) }
+            ' }
+            if (_error.code !== 0) { fail INVALID_BUILD_RECORD }
+        }
+        printf '%s\n' "$gap" >&2
+        fail MISSING_DELIVERY
+        ;;
     AMBIGUOUS_DELIVERY) fail AMBIGUOUS_DELIVERY ;;
 esac
 
@@ -81,7 +117,10 @@ done
 
 var filename = $(printf '%s\n' "$url" | awk -F '/' '{print $NF}')
 var candidate = "$scratch/.download.apk"
-curl -q --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --output "$candidate" -- "$url" || fail APK_UNRETRIEVABLE
+if ! curl -q --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --output "$candidate" -- "$url"; then
+    printf 'publication_state\tPUBLISHED_BUT_UNRETRIEVABLE\nnext_action\trestore-reviewed-asset\n' >&2
+    fail APK_UNRETRIEVABLE
+fi
 var actual_hash = $(sha256sum "$candidate" | cut -d ' ' -f1)
 var actual_bytes = $(wc -c < "$candidate" | tr -d '[:space:]')
 test "$actual_hash" = "$expected_hash" || fail APK_DIGEST_MISMATCH

@@ -80,6 +80,9 @@ jobs:
       - name: Exercise cross-language target identity command boundary
         shell: sh
         run: sh tests/android-target-cli.sh
+      - name: Check ICU C67 publication and execution gates
+        shell: sh
+        run: sh tests/icu-c67-acceptance.sh
       - name: Exercise Crawl Space Android runtime contract
         shell: sh
         run: sh tests/android-crawlspace.sh

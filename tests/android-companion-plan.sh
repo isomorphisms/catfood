@@ -68,8 +68,19 @@ sed 's/^packaging	shared$/packaging	gradle/' "$contract" > "$tmp/bad-shape.tsv"
 reject 'packaging must be shared or split' "$tmp/bad-shape.tsv"
 sed 's/^arm64-v8a	supported$/arm64-v8a	PASS/' "$contract" > "$tmp/forged.tsv"
 reject 'invalid arm64-v8a support decision' "$tmp/forged.tsv"
-if sh "$root/android/plan-build.sh" "$contract" tablet "$ref" >/dev/null 2>&1; then
-    echo 'tablet was silently used as a C67 request' >&2; exit 1
+for pair in "contract:$contract" "incompatible:$tmp/incompatible.tsv" "unknown:$tmp/unknown.tsv"; do
+    case "$pair" in contract:*) decision=required ;; *) decision=blocked ;; esac
+    "$root/catfood" plan-android-build "${pair#*:}" tablet "$ref" > "$tmp/tablet.tsv"
+    grep -Fx "$(printf 'tablet\tTAB_P10\tarm64-v8a\t%s\tnot_run' "$decision")" "$tmp/tablet.tsv"
+    if grep -Eq '^(phone|c67)[[:space:]]' "$tmp/tablet.tsv"; then exit 1; fi
+done
+if "$root/catfood" plan-android-build "$contract" tablet "$ref" universal > "$tmp/out" 2> "$tmp/err"; then
+    echo 'tablet was silently joined to a universal phone artifact' >&2; exit 1
+fi
+test ! -s "$tmp/out"
+grep -F 'tablet plans support the device-specific artifact kind only' "$tmp/err"
+if "$root/catfood" plan-android-build "$contract" unobserved "$ref" > "$tmp/out" 2> "$tmp/err"; then
+    echo 'unknown tablet selector accepted' >&2; exit 1
 fi
 if sh "$root/android/plan-build.sh" "$contract" phone main >/dev/null 2>&1; then
     echo 'moving application ref was accepted' >&2; exit 1
