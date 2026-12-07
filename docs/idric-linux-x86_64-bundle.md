@@ -43,3 +43,17 @@ compiler identity. An unavailable artifact, changed existing package, or failed
 probe stops the install. The ordinary Android and Grease paths do not request
 this task. An independent verifier and further task profiles are tracked in
 [Cat Food issue #151](https://github.com/isomorphisms/catfood/issues/151).
+
+GitHub retains this candidate until **2027-02-13 18:10 UTC**. A verified local
+archive continues to work after that date. Ordinary pull requests run the
+offline workspace regression tests. The manually dispatched **Workspace Idriç
+acquisition** workflow additionally exercises the live retained artifact.
+
+To renew the material, rebuild the same Idriç source with the
+[pinned bundle producer](https://github.com/isomorphisms/catfood/blob/0c48193d6293a254c65fba163ec271e898521c18/.github/workflows/idric-linux-x86_64-bundle.yml)
+and require its separate fresh-host Intervals job to pass. Verify the new ZIP
+against the artifact record and the archive against that job's independent
+receipt. Recompute the payload manifest and installed layout digests on the
+fresh extraction using the same checks as `workspace/idric.sh`. Update the
+material row and retention date together, then run `tests/workspace-idric.sh`
+with the new archive before adopting the renewal.

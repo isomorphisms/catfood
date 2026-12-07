@@ -1,9 +1,12 @@
 #!/bin/sh
-# Consumer acceptance uses independently pinned bytes from the retained producer run.
+# No argument exercises offline refusal cases. A pinned archive also tests installation.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-[ "$#" -eq 1 ] && [ -f "$1" ] || { echo 'pass the pinned Idriç .tar.gz archive' >&2; exit 2; }
-archive=$(realpath "$1")
+case $# in
+    0) archive= ;;
+    1) [ -f "$1" ] || { echo 'archive missing' >&2; exit 2; }; archive=$(realpath "$1") ;;
+    *) echo 'usage: tests/workspace-idric.sh [PINNED_ARCHIVE]' >&2; exit 2 ;;
+esac
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 workspace="$tmp/work space"
@@ -22,8 +25,18 @@ printf '%s\n' '#!/bin/sh' 'exit 99' > "$tmp/bin/scheme"
 chmod +x "$tmp/bin/gh" "$tmp/bin/scheme"
 export PATH="$tmp/bin:$PATH"
 reject 'cannot fetch artifact' "$root/catfood" workspace-idric install "$workspace"
-reject 'Android is a runtime consumer' env CATFOOD_TARGET=c67 "$root/catfood" workspace-idric install "$workspace" "$archive"
+reject 'Android is a runtime consumer' env CATFOOD_TARGET=c67 "$root/catfood" workspace-idric install "$workspace" "$tmp/bad.tar.gz"
 [ -z "$(ls -A "$workspace")" ]
+revision=$(awk -F '\t' 'NR == 2 {print $2}' "$root/workspace/idric-linux-x86_64.tsv")
+mkdir "$tmp/user-files"
+ln -s "$tmp/user-files" "$workspace/idric-linux-x86_64-$revision"
+reject 'expected package directory' "$root/catfood" workspace-idric install "$workspace"
+[ -L "$workspace/idric-linux-x86_64-$revision" ] && [ -z "$(ls -A "$tmp/user-files")" ]
+rm "$workspace/idric-linux-x86_64-$revision"
+if [ -z "$archive" ]; then
+    printf '%s\n' 'Offline workspace refusal and preservation checks passed'
+    exit 0
+fi
 "$root/catfood" workspace-idric install "$workspace" "$archive" > "$tmp/receipt"
 compiler=$(awk -F '\t' '$1 == "READY" {print $3}' "$tmp/receipt")
 [ -x "$compiler" ]
