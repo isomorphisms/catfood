@@ -1,5 +1,27 @@
 # RHS evaluation host profile
 
+## Source-built Grease for RHS fixtures
+
+The October binary artifacts expired. The explicit `grease-source WORK`
+and `source-profile WORK` routes consume the executable and receipt
+directory from [the pinned host build](https://github.com/isomorphisms/ai-ci/blob/76983db8e89eba874189baccad90c4aaca5cf6fd/grease-fixtures/action.yml)
+in the current Ubuntu job. The workflow supplies its outputs through
+`RHS_GREASE_EXECUTABLE` and `RHS_GREASE_RECEIPT`. The latter command also
+provisions the existing ICK, QEMU and model environment.
+
+Both routes check the five source revisions against the build record and
+on-disk checkouts, check the executable digest before and after copying,
+and run the version and output checks. The build is the partial native D
+translation scoped to host fixtures. Its suitability for a particular task
+depends on running that task. The record under `provision/grease-build`
+comes from the trusted build step in this job. A matching digest alone
+cannot establish who built an arbitrary binary.
+
+## Original artifact route
+
+The original commands still enforce owner provenance and expiry. A failed
+source build stops the new route. Neither route retries through the other.
+
 This bounded profile positively checks GitHub Actions, Ubuntu and x86_64 before provisioning. The workflow pins ICK e3c2a40b4edafc4d9caca55d1f7c094e6aab9589 and Ithon owner PR #14 at d6e83969f82512e920fb17b44326cb54f31d015c. The Ithon checkout's maintained frontend checks every new .pi command before execution; its inherited foreign Python substrate is not consumer source.
 
 ICK is bootstrapped on the build host using the owner's materializer and C-only AArch64 configure route. Bootstrap tool packages and foreign CRT/libgcc support are recorded separately. Every maintained RHS compile and link invokes the pinned, hashed ICK driver and cc1. There is no stock consumer fallback. Runtime acceptance uses QEMU AArch64 on Linux, not Android or physical-device evidence. The actual corpus supplies current bounded qualification for this C/libc surface at O0/O2.
