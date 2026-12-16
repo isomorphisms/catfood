@@ -4,6 +4,7 @@ import os
 import platform
 import subprocess
 import hashlib
+import re
 import zipfile
 import json
 import time
@@ -139,6 +140,69 @@ def acquire_grease_payload(work ∈ str) → None:
     write(work + "/profile/grease.tsv", "source\t" + GREASE_SOURCE + "\ninherited_source\t" + inherited + "\nartifact\t" + str(GREASE_ARTIFACT) + "\nowner_run\t" + str(GREASE_RUN) + "\nexpires_at\t" + str(artifact["expires_at"]) + "\narchive_sha256\t" + archive_hash + "\nexecutable_sha256\t" + digest(Path(executable).read_bytes()) + "\n")
     print("Pinned Grease owner runtime acquired and smoke-executed")
 
+# These revisions are set by the pinned AI-CI grease-fixtures action.
+SOURCES ∈ dict[str, str] ← {
+    "oils": "fe73c4c55faa3378cb9c5b7f136b54c403bfd8f0",
+    "ick": "ccf61ab82659b9eadee2d05b489fb195956cef88",
+    "druntime": "74917954b53f7f35b13e61b4438c7253834929ed",
+    "phobos": "7b158eba80b97dfcdd8931bcaea1ad0ca35ceb95",
+    "ithon": ITHON
+}
+
+def verify_build(record ∈ str, executable ∈ bytes) → None:
+    facts ∈ dict[str, str] ← {}
+    lines ∈ list[str] ← record.splitlines()
+    for line in lines:
+        fields ∈ list[str] ← line.split("\t")
+        if len(fields) != 2 or fields[0] == "" or fields[0] in facts:
+            raise ValueError("Malformed Grease build record")
+        facts[fields[0]] ← fields[1]
+    if str(facts.get("scope", "")) != "host-fixtures-only":
+        raise ValueError("Wrong Grease scope")
+    for owner in SOURCES:
+        key ∈ str ← owner + "_revision"
+        if owner == "ick":
+            key ← "icky_dmd_revision"
+        if str(facts.get(key, "")) != SOURCES[owner]:
+            raise ValueError("Wrong Grease build source for " + owner)
+    for component in ["stage_zero", "compiler", "phobos", "executable"]:
+        if not re.fullmatch("[a-f0-9]{64}", facts.get(component + "_sha256", "")):
+            raise ValueError("Missing or malformed Grease digest for " + component)
+    if facts["executable_sha256"] != digest(executable):
+        raise ValueError("Grease executable changed after the recorded build")
+
+def acquire_source_build(work ∈ str) → None:
+    require_host(work)
+    runtime ∈ str ← os.environ.get("RHS_GREASE_EXECUTABLE", "")
+    receipt ∈ str ← os.environ.get("RHS_GREASE_RECEIPT", "")
+    workspace ∈ str ← os.environ.get("GITHUB_WORKSPACE", "")
+    if not Path(runtime).is_absolute() or not Path(receipt).is_absolute() or not Path(workspace).is_absolute():
+        raise ValueError("Missing Grease build or workspace path")
+    record ∈ str ← Path(receipt + "/build.tsv").read_text()
+    executable ∈ bytes ← Path(runtime).read_bytes()
+    verify_build(record, executable)
+    for owner in SOURCES:
+        checkout ∈ str ← workspace + "/.grease-fixture-src/" + owner
+        revision ∈ str ← run(["git", "rev-parse", "HEAD"], checkout, work + "/provision/grease-source-" + owner).strip()
+        if revision != SOURCES[owner]:
+            raise ValueError("Wrong Grease checkout for " + owner)
+    for name in ["build.tsv", "compile-argv.txt", "linkage.txt", "version.txt"]:
+        content ∈ str ← Path(receipt + "/" + name).read_text()
+        write(work + "/provision/grease-build/" + name, content)
+    binary ∈ str ← work + "/profile/bin/grease"
+    Path(binary).parent.mkdir(parents=True, exist_ok=True)
+    Path(binary).write_bytes(executable)
+    Path(binary).chmod(493)
+    verify_build(record, Path(binary).read_bytes())
+    version ∈ str ← run([binary, "--version"], work, work + "/provision/grease-version")
+    if not ("Implementation: native D translation (partial)" in version):
+        raise ValueError("Unexpected Grease version")
+    smoke ∈ str ← run([binary, "-c", "write -- rhs-runtime"], work, work + "/provision/grease-smoke")
+    if smoke != "rhs-runtime\n":
+        raise ValueError("Grease smoke output mismatch")
+    write(work + "/profile/grease.tsv", record)
+    print("Verified source-built Grease for RHS host fixtures")
+
 def acquire_model(work ∈ str) → None:
     require_host(work)
     run(["python3", "-m", "venv", work + "/model-runtime"], work, work + "/provision/venv")
@@ -149,13 +213,16 @@ def acquire_model(work ∈ str) → None:
     write(work + "/profile/dependencies.txt", freeze)
     print("Pinned foreign model runtime acquired")
 
-def provision(work ∈ str) → None:
+def provision(work ∈ str, source_build ∈ bool) → None:
     require_host(work)
     verify_source(work, "ick", ICK)
     verify_source(work, "ithon", ITHON)
     run(["sudo", "apt-get", "update"], work, work + "/provision/apt-update")
     run(["sudo", "apt-get", "install", "-y", "build-essential", "flex", "bison", "texinfo", "libgmp-dev", "libmpfr-dev", "libmpc-dev", "libisl-dev", "libzstd-dev", "binutils-aarch64-linux-gnu", "gcc-aarch64-linux-gnu", "libc6-dev-arm64-cross", "qemu-user", "python3-venv"], work, work + "/provision/apt-install")
-    acquire_grease_payload(work)
+    if source_build:
+        acquire_source_build(work)
+    else:
+        acquire_grease_payload(work)
     acquire_model(work)
     # Existing owner materializer is inherited bootstrap source.
     run(["sh", work + "/ick/ick/materialize.sh", work + "/ick/gcc", work + "/ick-source"], work, work + "/provision/materialize")
@@ -190,13 +257,17 @@ def main() → None:
         print("Ithon provision frontend passed")
     elif args[0] == "from-workspace-file":
         work ∈ str ← Path(args[1]).read_text().strip()
-        provision(work)
+        provision(work, False)
+    elif args[0] == "source-profile":
+        provision(args[1], True)
+    elif args[0] == "grease-source":
+        acquire_source_build(args[1])
     elif args[0] == "grease":
         acquire_grease(args[1])
     elif args[0] == "model-runtime":
         acquire_model(args[1])
     else:
-        provision(args[0])
+        provision(args[0], False)
 
 namespace ∈ dict[str, object] ← globals()
 module_name ∈ str ← namespace.get("__name__", "")
