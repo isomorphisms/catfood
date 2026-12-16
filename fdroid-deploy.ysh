@@ -11,7 +11,6 @@ var XDG_CONFIG_HOME = get(ENV, 'XDG_CONFIG_HOME', "$HOME/.config")
 var GITLAB_TOKEN = get(ENV, 'GITLAB_TOKEN', '')
 var GITLAB_HOST = get(ENV, 'GITLAB_HOST', 'https://gitlab.com')
 var GITLAB_API = get(ENV, 'GITLAB_API', "$GITLAB_HOST/api/v4")
-var GITLAB_GROUP = get(ENV, 'GITLAB_GROUP', 'black-ballers')
 var GITLAB_FORK = get(ENV, 'GITLAB_FORK', 'black-ballers/share-freely')
 var GITLAB_UPSTREAM = get(ENV, 'GITLAB_UPSTREAM', 'fdroid/fdroiddata')
 var GITLAB_UPSTREAM_BRANCH = get(ENV, 'GITLAB_UPSTREAM_BRANCH', 'master')
@@ -22,9 +21,13 @@ var FDROID_GITLAB_TOKEN_FILE = get(
 
 usage() {
     cat <<'USAGE'
-usage: fdroid-deploy METADATA.yml [--app-id APP_ID] [--branch BRANCH] [--title TITLE]
+usage: fdroid-deploy METADATA.yml [--srclibs DIR] [--app-id APP_ID]
+                     [--branch BRANCH] [--title TITLE] [--preview]
 
-Submit one F-Droid metadata file through the configured GitLab fork.
+Submit the reviewed recipe and its missing source libraries together.
+Libraries default to srclibs/ next to the recipe or alongside metadata/.
+Preview computes the change without pushing or creating a merge request.
+Existing submission branches are never rewritten.
 Defaults: black-ballers/share-freely -> fdroid/fdroiddata:master.
 
 Authentication: set GITLAB_TOKEN or save the token in
@@ -56,7 +59,7 @@ load_token() {
     exit 2
 }
 
-api_get() {
+gitlab_get() {
     curl -fsS \
         --header "PRIVATE-TOKEN: $token" \
         --header 'Accept: application/json' \
@@ -73,77 +76,97 @@ api_post() {
         "$GITLAB_API$path"
 }
 
-api_put() {
-    path=$1
-    shift
-    curl -fsS --request PUT \
-        --header "PRIVATE-TOKEN: $token" \
-        --header 'Accept: application/json' \
-        "$@" \
-        "$GITLAB_API$path"
+fail() {
+    printf 'fdroid-deploy: %s\n' "$1" >&2
+    exit 1
 }
 
-project_json() {
-    api_get "/projects/$(uri "$1")"
+verify_projects() {
+    fork_json=$(gitlab_get "/projects/$(uri "$GITLAB_FORK")")
+    upstream_json=$(gitlab_get "/projects/$(uri "$GITLAB_UPSTREAM")")
+    fork_id=$(printf '%s' "$fork_json" | jq -er '.id | numbers')
+    upstream_id=$(printf '%s' "$upstream_json" | jq -er '.id | numbers')
+    printf '%s' "$fork_json" | jq -e --argjson upstream "$upstream_id" \
+        '.visibility == "public" and .forked_from_project.id == $upstream' >/dev/null ||
+        fail 'Expected a public fork of the configured upstream. No visibility changes made.'
+    default_branch=$(printf '%s' "$fork_json" | jq -er '.default_branch | strings | select(length > 0)')
 }
 
-ensure_public() {
-    group_json=$(api_get "/groups/$(uri "$GITLAB_GROUP")")
-    if [ "$(printf '%s' "$group_json" | jq -r '.visibility')" != public ]; then
-        group_id=$(printf '%s' "$group_json" | jq -r '.id')
-        printf 'making GitLab group %s public\n' "$GITLAB_GROUP"
-        api_put "/groups/$group_id" --form-string visibility=public >/dev/null
+# Never reset a worktree or repoint a cached remote. Fetch exact objects and
+# build the proposed tree in a fresh index, independent of any user's index.
+prepare_index() {
+    fork_url="$GITLAB_HOST/$GITLAB_FORK.git"
+    upstream_url="$GITLAB_HOST/$GITLAB_UPSTREAM.git"
+    if [ ! -e "$FDROID_GITLAB_WORKDIR" ]; then
+        git clone --no-checkout "$fork_url" "$FDROID_GITLAB_WORKDIR"
     fi
-
-    fork_json=$(project_json "$GITLAB_FORK")
-    if [ "$(printf '%s' "$fork_json" | jq -r '.visibility')" != public ]; then
-        fork_id=$(printf '%s' "$fork_json" | jq -r '.id')
-        printf 'making GitLab project %s public\n' "$GITLAB_FORK"
-        api_put "/projects/$fork_id" --form-string visibility=public >/dev/null
-    fi
+    origin=$(git -C "$FDROID_GITLAB_WORKDIR" remote get-url origin)
+    [ "$origin" = "$fork_url" ] || fail 'cached checkout belongs to another fork'
+    upstream_ref=$(git ls-remote --exit-code "$upstream_url" "refs/heads/$GITLAB_UPSTREAM_BRANCH")
+    base=$(printf '%s\n' "$upstream_ref" | cut -f1)
+    git -C "$FDROID_GITLAB_WORKDIR" fetch --no-tags --no-write-fetch-head "$upstream_url" "$base"
+    index_git read-tree "$base"
 }
 
-repo_url() {
-    printf '%s/%s.git\n' "$GITLAB_HOST" "$1"
+index_git() {
+    GIT_INDEX_FILE="$scratch/index" git -C "$FDROID_GITLAB_WORKDIR" "$@"
 }
 
-ensure_checkout() {
-    mkdir -p "$(dirname -- "$FDROID_GITLAB_WORKDIR")"
-    if [ ! -d "$FDROID_GITLAB_WORKDIR/.git" ]; then
-        if [ -e "$FDROID_GITLAB_WORKDIR" ] && [ -n "$(find "$FDROID_GITLAB_WORKDIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
-            printf 'fdroid-deploy: %s exists but is not a Git checkout\n' "$FDROID_GITLAB_WORKDIR" >&2
-            exit 1
+stage_regular_file() {
+    [ -s "$1" ] && [ -f "$1" ] && [ ! -L "$1" ] || fail "expected a nonempty regular file at $1"
+    blob=$(index_git hash-object -w --stdin < "$1")
+    index_git update-index --add --cacheinfo "100644,$blob,$2"
+}
+
+stage_library() {
+    path="srclibs/$1.yml"
+    reviewed="$source_dir/$1.yml"
+    entry=$(index_git ls-tree "$base" -- "$path")
+    if [ -z "$entry" ]; then
+        stage_regular_file "$reviewed" "$path"
+    else
+        case $entry in
+            100644*) ;;
+            *) fail "unexpected upstream file type for $path" ;;
+        esac
+        if [ -e "$reviewed" ] || [ -L "$reviewed" ]; then
+            [ -f "$reviewed" ] && [ ! -L "$reviewed" ] || fail "unsafe $reviewed"
+            index_git cat-file blob "$base:$path" > "$scratch/upstream"
+            cmp -s "$reviewed" "$scratch/upstream" || fail "reviewed $path differs from upstream"
         fi
-        git clone "$(repo_url "$GITLAB_FORK")" "$FDROID_GITLAB_WORKDIR"
     fi
-
-    desired_origin=$(repo_url "$GITLAB_FORK")
-    desired_upstream=$(repo_url "$GITLAB_UPSTREAM")
-
-    if git -C "$FDROID_GITLAB_WORKDIR" remote get-url origin >/dev/null 2>&1; then
-        git -C "$FDROID_GITLAB_WORKDIR" remote set-url origin "$desired_origin"
-    else
-        git -C "$FDROID_GITLAB_WORKDIR" remote add origin "$desired_origin"
-    fi
-
-    if git -C "$FDROID_GITLAB_WORKDIR" remote get-url upstream >/dev/null 2>&1; then
-        git -C "$FDROID_GITLAB_WORKDIR" remote set-url upstream "$desired_upstream"
-    else
-        git -C "$FDROID_GITLAB_WORKDIR" remote add upstream "$desired_upstream"
-    fi
-
-    if [ -n "$(git -C "$FDROID_GITLAB_WORKDIR" status --porcelain)" ]; then
-        printf 'fdroid-deploy: cached fdroiddata checkout has local changes: %s\n' "$FDROID_GITLAB_WORKDIR" >&2
-        exit 1
-    fi
-
-    git -C "$FDROID_GITLAB_WORKDIR" fetch upstream "$GITLAB_UPSTREAM_BRANCH"
-    git -C "$FDROID_GITLAB_WORKDIR" fetch origin '+refs/heads/*:refs/remotes/origin/*'
 }
 
-push_branch() {
-    askpass_dir=$(mktemp -d)
-    askpass=$askpass_dir/askpass
+stage_submission() {
+    stage_regular_file "$scratch/recipe" "metadata/$app_id.yml"
+    while read -r library; do
+        stage_library "$library"
+    done < "$scratch/libraries"
+    proposed=$(index_git write-tree)
+    index_git diff-tree --raw --no-abbrev --no-renames -r "$base" "$proposed" > "$scratch/expected"
+    index_git diff-tree --name-status --no-renames -r "$base" "$proposed"
+}
+
+# An existing branch may be reused only if its complete delta already matches
+# the proposed files, modes and content. Do not drop a single unreviewed byte.
+check_existing_branch() {
+    ref="refs/heads/$branch"
+    current=$(git ls-remote "$fork_url" "$ref")
+    if [ -z "$current" ]; then
+        [ -z "$mr" ] || fail 'open submission branch disappeared'
+        return 0
+    fi
+    existing=$(printf '%s\n' "$current" | cut -f1)
+    index_git fetch --no-tags --no-write-fetch-head "$fork_url" "$existing"
+    common=$(index_git merge-base "$base" "$existing")
+    index_git diff-tree --raw --no-abbrev --no-renames -r "$common" "$existing" > "$scratch/current"
+    cmp -s "$scratch/current" "$scratch/expected" ||
+        fail "existing branch $branch has different changes. Review it or choose a fresh branch."
+}
+
+push_new_branch() {
+    revision=$(index_git commit-tree "$proposed" -p "$base" -m "$title")
+    askpass="$scratch/askpass"
     cat > "$askpass" <<'ASKPASS'
 #!/bin/sh
 case "$1" in
@@ -152,22 +175,14 @@ case "$1" in
 esac
 ASKPASS
     chmod 0700 "$askpass"
+    # Empty expected object means create only. Refuse a concurrent creation.
     GITLAB_TOKEN=$token GIT_ASKPASS=$askpass GIT_TERMINAL_PROMPT=0 \
-        git -C "$FDROID_GITLAB_WORKDIR" push --force-with-lease origin "$branch:$branch"
-    rm -rf "$askpass_dir"
+        git -C "$FDROID_GITLAB_WORKDIR" push --force-with-lease="$ref:" "$fork_url" "$revision:$ref"
 }
 
 find_or_create_mr() {
-    fork_json=$(project_json "$GITLAB_FORK")
-    upstream_json=$(project_json "$GITLAB_UPSTREAM")
-    fork_id=$(printf '%s' "$fork_json" | jq -r '.id')
-    upstream_id=$(printf '%s' "$upstream_json" | jq -r '.id')
-
-    branch_q=$(uri "$branch")
-    target_q=$(uri "$GITLAB_UPSTREAM_BRANCH")
-    mrs=$(api_get "/projects/$upstream_id/merge_requests?scope=all&state=opened&source_branch=$branch_q&target_branch=$target_q&per_page=100")
-    mr=$(printf '%s' "$mrs" | jq -c --argjson fork "$fork_id" '[.[] | select(.source_project_id == $fork)] | first // empty')
-
+    observed=$(git ls-remote --exit-code "$fork_url" "$ref")
+    [ "$(printf '%s\n' "$observed" | cut -f1)" = "$revision" ] || fail 'submission branch moved'
     if [ -z "$mr" ]; then
         printf 'opening merge request: %s\n' "$title"
         mr=$(api_post "/projects/$fork_id/merge_requests" \
@@ -180,34 +195,13 @@ find_or_create_mr() {
     fi
 
     iid=$(printf '%s' "$mr" | jq -r '.iid')
-    full=$(api_get "/projects/$upstream_id/merge_requests/$iid")
+    full=$(gitlab_get "/projects/$upstream_id/merge_requests/$iid")
+    check_submission_identity "$full" || fail 'unexpected merge request identity'
+    printf '%s' "$full" | jq -e --arg head "$revision" '.sha == $head' >/dev/null || fail 'merge request revision unconfirmed'
     printf 'MR:       %s\n' "$(printf '%s' "$full" | jq -r '.web_url')"
     printf 'State:    %s\n' "$(printf '%s' "$full" | jq -r '.state')"
     printf 'Merge:    %s\n' "$(printf '%s' "$full" | jq -r '.detailed_merge_status // .merge_status // "unknown"')"
     printf 'Pipeline: %s\n' "$(printf '%s' "$full" | jq -r '.head_pipeline.status // "not reported yet"')"
-}
-
-find_existing_app_branch() {
-    fork_json=$(project_json "$GITLAB_FORK")
-    upstream_json=$(project_json "$GITLAB_UPSTREAM")
-    fork_id=$(printf '%s' "$fork_json" | jq -r '.id')
-    upstream_id=$(printf '%s' "$upstream_json" | jq -r '.id')
-    target_q=$(uri "$GITLAB_UPSTREAM_BRANCH")
-    metadata_path=metadata/$app_id.yml
-
-    mrs=$(api_get "/projects/$upstream_id/merge_requests?scope=all&state=opened&target_branch=$target_q&order_by=updated_at&sort=desc&per_page=100")
-    for iid in $(printf '%s' "$mrs" | jq -r --argjson fork "$fork_id" \
-        '.[] | select(.source_project_id == $fork) | .iid')
-    do
-        diffs=$(api_get "/projects/$upstream_id/merge_requests/$iid/diffs?per_page=100")
-        if printf '%s' "$diffs" | jq -e --arg path "$metadata_path" \
-            'any(.[]; .new_path == $path or .old_path == $path)' >/dev/null
-        then
-            printf '%s' "$mrs" | jq -r --argjson iid "$iid" \
-                '[.[] | select(.iid == $iid)] | first | .source_branch // empty'
-            return 0
-        fi
-    done
 }
 
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
@@ -223,6 +217,7 @@ fi
 need git
 need curl
 need jq
+need ithon
 
 token=$(load_token)
 metadata=$1
@@ -230,9 +225,20 @@ shift
 app_id=
 branch=
 title=
+source_dir=
+preview=no
 
 while [ "$#" -gt 0 ]; do
     case $1 in
+        --srclibs)
+            [ "$#" -ge 2 ] && [ -n "$2" ] || fail '--srclibs needs a directory'
+            source_dir=$2
+            shift 2
+            ;;
+        --preview)
+            preview=yes
+            shift
+            ;;
         --app-id)
             [ "$#" -ge 2 ] || { printf '%s\n' 'fdroid-deploy: --app-id needs a value' >&2; exit 2; }
             app_id=$2
@@ -255,7 +261,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-[ -f "$metadata" ] || {
+[ -f "$metadata" ] && [ ! -L "$metadata" ] || {
     printf 'fdroid-deploy: metadata file not found: %s\n' "$metadata" >&2
     exit 1
 }
@@ -271,37 +277,50 @@ if [ -z "$app_id" ]; then
     app_id=${app_id%.yaml}
 fi
 
+case $app_id in
+    ''|[-.]*|*[!a-zA-Z0-9_.]*|*..*) fail 'invalid app ID' ;;
+esac
+if [ -z "$source_dir" ]; then
+    directory=$(dirname -- "$metadata")
+    if [ "$(basename -- "$directory")" = metadata ]; then directory=$(dirname -- "$directory"); fi
+    source_dir="$directory/srclibs"
+fi
+[ ! -L "$source_dir" ] || fail 'source library directory is a symbolic link'
+if [ -z "$title" ]; then title="New App: $app_id"; fi
+tools=$(dirname -- "$0")
+source "$tools/fdroid-mr.grease"
+scratch=$(mktemp -d)
+trap --add EXIT { rm -rf -- "$scratch" }
+cp -- "$metadata" "$scratch/recipe"
+ithon "$tools/fdroid-source-libraries.pi" "$scratch/recipe" > "$scratch/libraries"
+
+verify_projects
+mr=$(find_submission opened)
 if [ -z "$branch" ]; then
-    existing_branch=$(find_existing_app_branch)
-    if [ -n "$existing_branch" ]; then
-        branch=$existing_branch
-        printf 'reusing existing submission branch: %s\n' "$branch" >&2
+    if [ -n "$mr" ]; then
+        branch=$(printf '%s' "$mr" | jq -er '.source_branch')
     else
-        safe=$(printf '%s' "$app_id" | sed 's/[^A-Za-z0-9._-]/-/g; s/^[.-]*//; s/[.-]*$//')
-        [ -n "$safe" ] || { printf 'fdroid-deploy: cannot derive branch from app id: %s\n' "$app_id" >&2; exit 2; }
-        branch=submit/$safe
+        branch="submit/$app_id"
     fi
 fi
+git check-ref-format "refs/heads/$branch" || fail 'invalid submission branch'
+[ "$branch" != "$default_branch" ] && [ "$branch" != "$GITLAB_UPSTREAM_BRANCH" ] ||
+    fail 'refusing to use a default branch for submission'
 
-if [ -z "$title" ]; then
-    title="New App: $app_id"
-fi
-
-ensure_public
-ensure_checkout
-
-git -C "$FDROID_GITLAB_WORKDIR" checkout -B "$branch" "upstream/$GITLAB_UPSTREAM_BRANCH"
-destination=$FDROID_GITLAB_WORKDIR/metadata/$app_id.yml
-cp "$metadata" "$destination"
-git -C "$FDROID_GITLAB_WORKDIR" add "metadata/$app_id.yml"
-
-if git -C "$FDROID_GITLAB_WORKDIR" diff --cached --quiet; then
-    printf '%s\n' 'metadata is already identical to upstream; nothing to submit'
+prepare_index
+stage_submission
+if [ ! -s "$scratch/expected" ]; then
+    printf '%s\n' 'submission already identical to upstream'
     exit 0
-else
-    git -C "$FDROID_GITLAB_WORKDIR" commit -m "$title"
-    printf 'pushing %s:%s\n' "$GITLAB_FORK" "$branch"
-    push_branch
 fi
-
+check_existing_branch
+if [ "$preview" = yes ]; then
+    printf 'Preview only. Tree %s on base %s for %s\n' "$proposed" "$base" "$branch"
+    exit 0
+fi
+if [ -z "$current" ]; then
+    push_new_branch
+else
+    revision=$existing
+fi
 find_or_create_mr
