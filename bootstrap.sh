@@ -8,7 +8,7 @@ history_depth=${CATFOOD_DEPTH:-12}
 manifest=${CATFOOD_MANIFEST:-$root/tools.tsv}
 grease=$workspace/grease
 grease_url=https://github.com/dilapidated-shed/grease.git
-grease_branch=main
+grease_branch=grease
 
 need() {
     command -v "$1" >/dev/null 2>&1 || {
@@ -25,13 +25,14 @@ update_grease() {
             return 1
         fi
 
-        git -C "$grease" fetch --prune origin "$grease_branch"
+        git -C "$grease" fetch --prune origin "refs/heads/$grease_branch:refs/remotes/origin/$grease_branch"
 
         if [ -n "$(git -C "$grease" status --porcelain)" ]; then
             printf 'grease has local changes; fetched but did not move it\n'
             return 0
         fi
 
+        track_project_branch "$grease" "$grease_branch" "$grease_url"
         if git -C "$grease" show-ref --verify --quiet "refs/heads/$grease_branch"; then
             git -C "$grease" checkout "$grease_branch"
         else

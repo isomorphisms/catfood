@@ -65,7 +65,7 @@ chmod 0755 "$fake_bin/lua5.5" "$fake_bin/luac5.5"
 
 manifest=$temporary/tools.tsv
 printf '%s\n' \
-    'catfood-fixture https://github.com/isomorphisms/catfood.git main none' \
+    'catfood-fixture https://github.com/isomorphisms/catfood.git catfood none' \
     > "$manifest"
 
 binary_assets=$temporary/runtime-binary-assets

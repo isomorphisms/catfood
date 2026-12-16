@@ -53,6 +53,23 @@ same_repository_url() {
     [ "$catfood_left_url" = "$catfood_right_url" ]
 }
 
+# Old --single-branch clones only track the former default. Replace exactly
+# that fetch rule after a successful fetch, preserving custom and wildcard rules.
+track_project_branch() {
+    project_url=${3%.git}
+    if test "$2" != "${project_url##*/}"; then
+        return 0
+    fi
+    fetch_rule=$(git -C "$1" config --get-all remote.origin.fetch || true)
+    case $fetch_rule in
+        +refs/heads/main:refs/remotes/origin/main|\
+        +refs/heads/master:refs/remotes/origin/master|\
+        +refs/heads/trunk:refs/remotes/origin/trunk)
+            git -C "$1" remote set-branches origin "$2"
+            ;;
+    esac
+}
+
 # All callers use errexit. Keep this call unconditional: Grease rejects shell
 # functions in boolean contexts where errexit would be disabled.
 validate_repository_aliases

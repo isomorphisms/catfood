@@ -2,7 +2,7 @@ name: RHS owner acquisition
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [catfood]
 permissions:
   contents: read
 jobs:

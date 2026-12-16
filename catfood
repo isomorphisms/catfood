@@ -130,7 +130,7 @@ show_inventory_help() {
 # grease
 
 Repository: https://github.com/dilapidated-shed/grease.git
-Branch: main
+Branch: grease
 Canonical workbench checkout: $CATFOOD_ROOT/grease
 Local presence: use ./catfood where grease; do not assume the checkout exists.
 Cat Food role: stage-one shell bootstrap, fed separately before tools.tsv.
