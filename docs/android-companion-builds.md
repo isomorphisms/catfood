@@ -55,7 +55,7 @@ producer inputs before invoking the runner:
 | Inputs | Values |
 | --- | --- |
 | `FP_ANDROID_REPOSITORY`, `FP_ANDROID_APP_ROOT`, `FP_ANDROID_SOURCE_SHA` | Registered owner/repository, its verified checkout, and its full 40-character commit |
-| `FP_CATFOOD_CHECKOUT`, `FP_AICI_CHECKOUT`, `FP_ANDROID_NDK_CHECKOUT` | Pinned policy and packager checkouts accepted on their respective main branches |
+| `FP_CATFOOD_CHECKOUT`, `FP_AICI_CHECKOUT`, `FP_ANDROID_NDK_CHECKOUT` | Pinned policy and packager checkouts accepted on the `catfood`, `ai-ci` and `android-NDK` branches, respectively |
 | `FP_ANDROID_ICK_OBJECT`, `FP_ANDROID_ICK_OBJECT_SHA256` | The source-built ICK AArch64 object and its SHA-256 |
 | `FP_ANDROID_OUTPUT_DIR` | A new absolute path for the paired APKs, target map and companion receipt |
 | `ANDROID_HOME`, `ANDROID_NDK_HOME` | Build-host SDK and NDK installations |

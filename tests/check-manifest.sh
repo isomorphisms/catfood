@@ -57,10 +57,10 @@ expect_failure duplicate-repository \
 
 az_repository=https://github.com/Ashtray-Archer/az.git
 az_manifest=$temporary/az.tsv
-printf 'az %s main none\n' "$az_repository" > "$az_manifest"
-expect_failure az-wrong-origin 'az https://github.com/isomorphisms/az.git main none'
-expect_failure az-wrong-branch "az $az_repository other none"
-expect_failure az-submodule-policy "az $az_repository main recursive"
+printf 'az %s az none\n' "$az_repository" > "$az_manifest"
+expect_failure az-wrong-origin 'az https://github.com/isomorphisms/az.git az none'
+expect_failure az-wrong-branch "az $az_repository main none"
+expect_failure az-submodule-policy "az $az_repository az recursive"
 
 # Replay ls-remote observations at the real checker's transport boundary. The
 # unmerged producer revision is deliberately a failing input to this test.
@@ -68,7 +68,7 @@ mkdir "$temporary/bin"
 cat > "$temporary/bin/git" <<'EOF'
 #!/bin/sh
 [ "$#" -eq 5 ] && [ "$1 $2 $3" = 'ls-remote --exit-code --heads' ] &&
-    [ "$4" = https://github.com/Ashtray-Archer/az.git ] && [ "$5" = refs/heads/main ] || exit 97
+    [ "$4" = https://github.com/Ashtray-Archer/az.git ] && [ "$5" = refs/heads/az ] || exit 97
 printf '%s\t%s\n' "$OBSERVED_HEAD" "$5"
 EOF
 chmod +x "$temporary/bin/git"

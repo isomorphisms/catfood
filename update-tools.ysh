@@ -35,7 +35,7 @@ feed_repository() {
             return 0
         fi
 
-        if ! git -C "$target" fetch --prune origin "$branch"; then
+        if ! git -C "$target" fetch --prune origin "refs/heads/$branch:refs/remotes/origin/$branch"; then
             printf '  fetch failed\n' >&2
             failures=1
             return 0
@@ -47,6 +47,7 @@ feed_repository() {
             return 0
         fi
 
+        track_project_branch "$target" "$branch" "$repository"
         if git -C "$target" show-ref --verify --quiet "refs/heads/$branch"; then
             if ! git -C "$target" checkout "$branch"; then
                 failures=1
