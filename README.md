@@ -164,7 +164,7 @@ Android product commands come only from successfully installed runtime packages.
 
 ### F-Droid submission
 
-`fdroid-deploy METADATA.yml --preview` prints the exact paths, proposed tree and upstream commit. It reads GitLab and fills the local Git cache without pushing or opening a merge request. Deployment requires Git, jq, curl and Ithon with the PyYAML module. The GitLab token is read from `GITLAB_TOKEN` or the configured token file. A private or unrelated fork stops the command. It never changes visibility.
+`fdroid-deploy METADATA.yml --preview` prints the exact paths, proposed tree and upstream commit. It reads GitLab and fills the local Git cache without pushing or opening a merge request. Deployment requires Git, jq, curl and Ithon with PyYAML. The Debian and Ubuntu workbench provisioner includes `python3-yaml`. The GitLab token is read from `GITLAB_TOKEN` or the configured token file. A private or unrelated fork stops the command. It never changes visibility.
 
 Pass a reviewed app recipe with its source-library definitions in a sibling `srclibs/` directory. In the fdroiddata layout, `metadata/` and `srclibs/` share a parent. Use `--srclibs DIR` for another layout. The [reader](fdroid-source-libraries.pi) accepts lists of `NAME@revision` or `number:NAME@revision` entries under each build, including inline lists. Only referenced definitions missing upstream are added. A local copy that disagrees with upstream stops submission. For Wegert, expect the app metadata, `srclibs/ICK.yml` and `srclibs/AICI.yml` when all three are absent upstream.
 

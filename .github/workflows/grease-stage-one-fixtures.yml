@@ -25,6 +25,7 @@ on:
       - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
+      - provision.sh
       - fdroid-deploy.ysh
       - fdroid-check-deployed.ysh
       - fdroid-source-libraries.pi
@@ -55,6 +56,7 @@ on:
       - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
+      - provision.sh
       - fdroid-deploy.ysh
       - fdroid-check-deployed.ysh
       - fdroid-source-libraries.pi
