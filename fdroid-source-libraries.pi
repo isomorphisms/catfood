@@ -1,0 +1,57 @@
+"""Read F-Droid Build.srclibs with the YAML parser, before touching the submission."""
+import re
+import sys
+from pathlib import Path
+from builtins import SystemExit, ValueError, dict, list, isinstance
+# Cat Food builds Ithon out of tree. Native Ithon may omit the host
+# distribution's package directory. Keep an existing Ithon module first.
+if Path("/usr/lib/python3/dist-packages/yaml/__init__.py").is_file():
+    sys.path.append("/usr/lib/python3/dist-packages")
+import yaml
+
+def mapping(node ∈ object) → dict[str, object]:
+    if not isinstance(node, yaml.MappingNode):
+        raise ValueError("expected a YAML mapping")
+    fields ∈ dict[str, object] ← {}
+    pairs ∈ list[list[object]] ← node.value
+    for pair in pairs:
+        key ∈ object ← pair[0]
+        value ∈ object ← pair[1]
+        if not isinstance(key, yaml.ScalarNode):
+            raise ValueError("invalid key")
+        label ∈ str ← key.value
+        if label == "<<" or label in fields:
+            raise ValueError("duplicate, merged or invalid YAML key")
+        fields[label] ← value
+    return fields
+
+def entries(fields ∈ dict[str, object], key ∈ str) → list[object]:
+    node ∈ object ← fields.get(key)
+    if not isinstance(node, yaml.SequenceNode) or not node.value:
+        raise ValueError("expected a nonempty list for " + key)
+    return node.value
+
+def source_libraries(recipe ∈ Path) → list[str]:
+    metadata ∈ dict[str, object] ← mapping(yaml.compose(recipe.read_bytes(), Loader=yaml.SafeLoader))
+    names ∈ list[str] ← []
+    for node in entries(metadata, "Builds"):
+        build ∈ dict[str, object] ← mapping(node)
+        if not ("srclibs" in build):
+            continue
+        for reference in entries(build, "srclibs"):
+            if not isinstance(reference, yaml.ScalarNode):
+                raise ValueError("expected a source library reference")
+            match ∈ object ← re.fullmatch(r"(?:[0-9]+:)?([A-Za-z0-9_][A-Za-z0-9._+-]*)@(\S+)", reference.value)
+            if not match:
+                raise ValueError("unsafe or unsupported source library reference")
+            name ∈ str ← match.group(1)
+            if not (name in names):
+                names.append(name)
+    return names
+
+arguments ∈ list[str] ← sys.argv
+try:
+    for name in source_libraries(Path(arguments[1])):
+        print(name)
+except (ValueError, yaml.YAMLError) as error:
+    raise SystemExit("fdroid-deploy: invalid metadata: " + str(error))

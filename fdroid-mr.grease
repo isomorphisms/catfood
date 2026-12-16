@@ -1,0 +1,52 @@
+# Both callers provide gitlab_get, uri, and the exact project IDs.
+check_submission_identity() {
+    printf '%s' "$1" | jq -e \
+        --argjson fork "$fork_id" --argjson target "$upstream_id" \
+        --arg source "$branch" --arg base "$GITLAB_UPSTREAM_BRANCH" '
+        .source_project_id == $fork and .target_project_id == $target
+        and .target_branch == $base and ($source == "" or .source_branch == $source)
+        and (.iid | type == "number")' >/dev/null
+}
+
+touches_metadata() {
+    diff_page=1
+    while true; do
+        diffs=$(gitlab_get "/projects/$upstream_id/merge_requests/$1/diffs?per_page=100&page=$diff_page") || exit 1
+        count=$(printf '%s' "$diffs" | jq -er 'arrays | length') || exit 1
+        result=$(printf '%s' "$diffs" | jq -r --arg path "metadata/$app_id.yml" \
+            'any(.[]; .new_path == $path and .deleted_file != true)') || exit 1
+        if [ "$result" = true ]; then return 0; fi
+        if [ "$count" -lt 100 ]; then return 1; fi
+        diff_page=$(expr "$diff_page" + 1)
+    done
+}
+
+# Search every page when discovering open submissions. Never silently select
+# one of two open requests for the same recipe.
+find_submission() {
+    target_q=$(uri "$GITLAB_UPSTREAM_BRANCH")
+    query="/projects/$upstream_id/merge_requests?scope=all&state=$1&target_branch=$target_q&order_by=updated_at&sort=desc&per_page=100"
+    if [ -n "$branch" ]; then query="$query&source_branch=$(uri "$branch")"; fi
+    page=1
+    match=
+    while true; do
+        candidates=$(gitlab_get "$query&page=$page")
+        total=$(printf '%s' "$candidates" | jq -er 'arrays | length')
+        ids=$(printf '%s' "$candidates" | jq -r --argjson f "$fork_id" '.[] | select(.source_project_id == $f) | .iid')
+        for number in @[split(ids)]; do
+            candidate=$(printf '%s' "$candidates" | jq -c --argjson n "$number" '.[] | select(.iid == $n)')
+            check_submission_identity "$candidate"
+            if touches_metadata "$number"; then
+                if [ -n "$match" ]; then
+                    printf '%s\n' 'Multiple open submissions for this app. Select --branch.' >&2
+                    exit 1
+                fi
+                match=$candidate
+                if [ "$1" = all ]; then printf '%s\n' "$match"; return 0; fi
+            fi
+        done
+        if [ "$total" -lt 100 ]; then break; fi
+        page=$(expr "$page" + 1)
+    done
+    printf '%s\n' "$match"
+}
