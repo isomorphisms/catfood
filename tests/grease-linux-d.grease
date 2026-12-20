@@ -1,0 +1,82 @@
+# Start from a real source-backed reference build. Mutations stay in a private
+# workbench, including the old two-hash stamp and the copied Python launcher.
+set -eu
+var source = ENV.CATFOOD_ROOT
+var temp = $(mktemp -d)
+trap --add EXIT { rm -rf -- "$temp" }
+var work = "$temp/private workbench"
+var build = "$work/.build"
+var output = "$build/grease/bin/grease"
+var head = $(git -C "$source/grease" rev-parse HEAD)
+var pin = $(git -C "$source/grease" rev-parse HEAD:source)
+var package = "$build/grease-d/$head"
+var stamp = "$build/stamps/grease-d-$head"
+mkdir -p "$build/stamps" "$build/grease/bin"
+cp "$source/.build/grease/bin/grease" "$output"
+cp "$source/.build/stamps/grease" "$build/stamps/"
+grep -Fxq '# catfood Grease source launcher' "$output"
+git clone -qs --no-checkout "$source/grease" "$work/grease"
+git -C "$work/grease" checkout -q --detach "$head"
+setglobal ENV.CATFOOD_ROOT = work
+setglobal ENV.CATFOOD_BUILD_ROOT = build
+setglobal ENV.CATFOOD_GREASE_ENGINE = 'd'
+
+proc reject {
+    try { sh build-tools.sh > "$temp/stdout" 2> "$temp/stderr" }
+    test "$[_error.code]" -ne 0
+}
+
+# No silent reference fallback or replacement before successful validation.
+reject
+git clone -qs --no-checkout "$source/grease/source" "$work/grease/source"
+git -C "$work/grease/source" checkout -q --detach "$pin"
+printf '\n' >> "$work/grease/host/toolchain.mk"
+reject
+git -C "$work/grease" restore host/toolchain.mk
+cmp "$source/.build/grease/bin/grease" "$output"
+sh build-tools.sh
+test "$output" -ef "$package/bin/grease"
+test "$output" -ef "$package/bin/ysh"
+test "$(cat "$build/stamps/grease")" = "$head $pin"
+var digest = $(sha256sum < "$output" | cut -d ' ' -f1)
+test "$(cat "$stamp")" = "grease-linux-d-v1 $head $pin $digest"
+"$output" --version | grep -F 'native D translation'
+"$output" update-tools.ysh "$work" 1 "$(pwd)/tools.tsv" 1 "$build" d
+test "$work/bin/grease" -ef "$package/bin/grease"
+test "$("$work/bin/grease" -c 'false ∨ echo canonical-grease')" = canonical-grease
+
+# Drive the normal consumers through the installed command. Preserve the
+# original reference tests in CI and reuse the same pinned dependencies.
+env CATFOOD_TEST_STAGE_ONE="$work/bin/grease" sh tests/repository-identities.sh
+if (len(ARGV) > 0) {
+    assert [len(ARGV) === 1 and ARGV[0] === '--ci']
+    var installed = "$work/bin/grease"
+    var consumer_path = "$work/bin:$[ENV.GITHUB_WORKSPACE]/.ithon:$[ENV.PATH]"
+    env PATH="$consumer_path" "$installed" tests/android-apk-acquisition.grease
+    env PATH="$consumer_path" "$installed" tests/android-installed-apk.grease
+    env PATH="$consumer_path" "$installed" tests/android-experimental-apk.grease
+    sh tests/github-maintenance.sh "$[ENV.GITHUB_WORKSPACE]/.kitchen" "$installed"
+}
+
+setglobal ENV.CATFOOD_GREASE_ENGINE = 'python2'
+sh build-tools.sh
+cmp "$source/.build/grease/bin/grease" "$output"
+setglobal ENV.CATFOOD_GREASE_ENGINE = 'd'
+cp "$stamp" "$temp/stamp"
+printf 'invalid\n' > "$stamp"
+reject
+cp "$temp/stamp" "$stamp"
+cp "$package/receipts/build.tsv" "$temp/receipt"
+printf 'schema\tduplicate\n' >> "$package/receipts/build.tsv"
+setglobal ENV.MAKEFLAGS = '-n'
+reject
+setglobal ENV.MAKEFLAGS = ''
+cp "$temp/receipt" "$package/receipts/build.tsv"
+cmp "$source/.build/grease/bin/grease" "$output"
+sh build-tools.sh
+test "$output" -ef "$package/bin/grease"
+rm "$output"
+printf 'local file\n' > "$output"
+reject
+test "$(cat "$output")" = 'local file'
+write -- 'PASS Grease D host build, links, stamp, switchback, damaged cache and unmanaged path'

@@ -143,6 +143,36 @@ Amazon and AbeBooks credentials stay outside Git. A private config directory can
 
 ## Stable commands
 
+### Grease on Linux workbenches
+
+The host reference build uses Grease's vendored Python 2 by default. On a
+glibc Linux x86-64 workbench, `CATFOOD_GREASE_ENGINE=d ./catfood` builds
+the D implementation from the Grease checkout's exact Oils gitlink and
+compiler pins. This requires a Grease revision providing `host/linux-d.mk`.
+APT provisioning adds `ldc` for the Icky DMD bootstrap and `gawk`. A missing
+tool, mismatched pin, package verification error or failed smoke stops the
+build. Pass the same environment setting on subsequent `catfood-update`
+runs. Select `CATFOOD_GREASE_ENGINE=python2` to switch back.
+
+Both engines expose `$CATFOOD_ROOT/bin/grease`. Under the default
+`$CATFOOD_ROOT/.build`, `grease-d/<Grease commit>/receipts/build.tsv`
+identifies the native build. The separate `stamps/grease-d-<Grease commit>`
+records the two source revisions and executable SHA-256. A cache hit checks
+the package, that stamp and the runtime before selecting the executable.
+This selects the workbench Grease command only. The independent Oils
+`osh` and `ysh` installation is controlled by `CATFOOD_INSTALL_YSH`.
+Older D packages remain available by revision. A damaged cache is left in
+place for inspection. Move both its package directory and its matching stamp
+aside before rebuilding.
+
+To exercise selection, switchback and cache corruption controls, run
+`"$CATFOOD_ROOT/bin/grease" tests/grease-linux-d.grease` from this checkout
+after a reference build with `CATFOOD_ROOT` exported. The test builds D in
+a temporary workspace. These checks cover the Linux source build. Managed
+runtime approval, follower results and device qualification remain separate.
+
+### Workbench tools
+
 The `idric-cli` checkout also supplies `amazon-jobs` when its Idriç host executable has been compiled and passed `--self-test`. Cat Food links that executable to `$CATFOOD_ROOT/bin/amazon-jobs` without installing Python or inventing an Android package. `catfood-doctor` reports `NOT_BUILT` rather than pretending the command exists. Set `CATFOOD_BUILD_AMAZON_JOBS=1` to opt in to compilation against the checked-out Idriç/contrib toolchain; compilation or its self-test then fails closed. Set `CATFOOD_REQUIRE_AMAZON_JOBS=1` to make a missing host command a hard doctor failure. Live Amazon.jobs access and exact-head Flexible Pipes/ai-ci acceptance remain separate from registration.
 
 

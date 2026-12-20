@@ -11,6 +11,8 @@ workspace=${1:-${CATFOOD_ROOT:-/opt}}
 history_depth=${2:-${CATFOOD_DEPTH:-12}}
 manifest=${3:-${CATFOOD_MANIFEST:-$root/tools.tsv}}
 links_only=${4:-${CATFOOD_LINKS_ONLY:-0}}
+build_root=${5:-$workspace/.build}
+grease_engine=${6:-python2}
 failures=0
 
 # Validate every row before fetching, creating workspace paths, or linking.
@@ -330,13 +332,22 @@ install_command_links() {
         "$workspace/oils/_bin/cxx-sh/ysh" \
         "$workspace/oils/bin/ysh" \
         "$workspace/oils/ysh"
-    link_first grease \
-        "$workspace/.build/grease/bin/grease" \
-        "$workspace/grease/_bin/cxx-sh/ysh" \
-        "$workspace/grease/bin/ysh" \
-        "$workspace/grease/ysh" \
-        "$workspace/grease/source/_bin/cxx-sh/ysh" \
-        "$workspace/grease/source/bin/ysh"
+    if test "$grease_engine" = d; then
+        # The initial feed precedes validation. Keep any working link until
+        # the build has succeeded and refresh invokes this pass with links_only.
+        if test "$links_only" = 1; then
+            test -x "$build_root/grease/bin/grease" || return 1
+            link_first grease "$build_root/grease/bin/grease"
+        fi
+    else
+        link_first grease \
+            "$build_root/grease/bin/grease" \
+            "$workspace/grease/_bin/cxx-sh/ysh" \
+            "$workspace/grease/bin/ysh" \
+            "$workspace/grease/ysh" \
+            "$workspace/grease/source/_bin/cxx-sh/ysh" \
+            "$workspace/grease/source/bin/ysh"
+    fi
 
     install_gopeed_command
     link_first go_down_load "$workspace/bin/gopeed"

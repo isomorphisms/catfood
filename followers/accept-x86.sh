@@ -30,13 +30,24 @@ grease=$(printf '%s\n' "$checkouts" | awk -F '\t' '$2 == "workbench" {print $3}'
 grease_head=$(git -C "$grease" rev-parse HEAD)
 source_pin=$(git -C "$grease" rev-parse HEAD:source)
 [ "$(git -C "$grease/source" rev-parse HEAD)" = "$source_pin" ]
-stamp="$CATFOOD_ROOT/.build/stamps/grease"
+build_root=${CATFOOD_BUILD_ROOT:-$CATFOOD_ROOT/.build}
+stamp="$build_root/stamps/grease"
 [ -f "$stamp" ] || { echo 'missing Grease build stamp' >&2; exit 1; }
 [ "$(cat "$stamp")" = "$grease_head $source_pin" ] || {
     echo 'Grease build stamp does not match its resolved source' >&2
     exit 1
 }
 printf 'Grease build provenance: %s %s\n' "$grease_head" "$source_pin"
+package=$build_root/grease-d/$grease_head
+if [ "${CATFOOD_GREASE_ENGINE:-python2}" = d ] || [ "$CATFOOD_ROOT/bin/grease" -ef "$package/bin/grease" ]; then
+    [ "$CATFOOD_ROOT/bin/grease" -ef "$package/bin/grease" ]
+    git -C "$grease" diff --quiet HEAD -- host/
+    (unset MAKEFLAGS GNUMAKEFLAGS MFLAGS MAKEFILES
+     make -s -C "$grease" -f host/linux-d.mk verify OUTPUT="$package")
+    digest=$(sha256sum < "$package/bin/grease")
+    [ "$(cat "$build_root/stamps/grease-d-$grease_head")" = \
+        "grease-linux-d-v1 $grease_head $source_pin ${digest%% *}" ]
+fi
 actual=$("$CATFOOD_ROOT/bin/grease" -c 'false ∨ echo canonical-grease')
 [ "$actual" = canonical-grease ] || { echo 'installed Grease identity probe failed' >&2; exit 1; }
 "$CATFOOD_ROOT/bin/catfood-doctor"
@@ -45,7 +56,7 @@ actual=$("$CATFOOD_ROOT/bin/grease" -c 'false ∨ echo canonical-grease')
 # provisioned-workbench paths must not redirect their mocked installations.
 # The actual interpreter, stamp and doctor checks above retain that workbench.
 (
-    unset CATFOOD_ROOT CATFOOD_PREFIX CATFOOD_CACHE CATFOOD_TARGET
+    unset CATFOOD_ROOT CATFOOD_PREFIX CATFOOD_CACHE CATFOOD_TARGET CATFOOD_BUILD_ROOT CATFOOD_GREASE_ENGINE
     unset CATFOOD_MANIFEST CATFOOD_CHECKOUTS
     sh "$root/tests/entrypoint.sh"
     sh "$root/tests/targets.sh"

@@ -44,23 +44,72 @@ mark_state_built() {
     printf '%s\n' "$state" > "$stamps/$name"
 }
 
-build_grease() {
-    checkout=$workspace/grease
-    repo=$checkout/source
-    grease_build=$build_root/grease
+grease_smoke() {
+    actual=$("$1" -c 'var answer = 6 * 7; write -- "grease=$answer"')
+    [ "$actual" = grease=42 ] || {
+        printf 'Grease smoke returned:\n%s\n' "$actual" >&2
+        return 1
+    }
+    actual=$("$1" -c 'false ∨ echo canonical-grease')
+    [ "$actual" = canonical-grease ]
+}
+
+grease_d() (
+    # The package owns the platform check, compiler lock and exact source
+    # validation. Run these checks even when reusing a local build.
+    git -C "$checkout" cat-file -e HEAD:host/linux-d.mk
+    git -C "$checkout" diff --quiet HEAD -- host/
+    # An inherited dry run or ignore-errors flag can bypass verification.
+    unset MAKEFLAGS GNUMAKEFLAGS MFLAGS MAKEFILES
+    make -s -C "$checkout" -f host/linux-d.mk "$1" OUTPUT="$2" JOBS="$jobs"
+)
+
+grease_d_stamp() {
+    digest=$(sha256sum < "$1/bin/grease")
+    printf 'grease-linux-d-v1 %s %s\n' "$state" "${digest%% *}"
+}
+
+build_grease_d() {
+    package=$build_root/grease-d/$grease_head
+    stamp=$stamps/grease-d-$grease_head
+    if [ -e "$package" ] || [ -L "$package" ]; then
+        grease_d verify "$package"
+        [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$(grease_d_stamp "$package")" ] || {
+            echo 'Grease D cache stamp mismatch; leaving the installation untouched' >&2
+            return 1
+        }
+    else
+        [ ! -e "$stamp" ] && [ ! -L "$stamp" ] || {
+            echo 'Grease D package missing for existing stamp' >&2
+            return 1
+        }
+        printf '%s\n' 'building Grease D from its pinned source'
+        mkdir -p "$build_root/grease-d"
+        grease_d package "$stage/package"
+        grease_d verify "$stage/package"
+        grease_smoke "$stage/package/bin/grease"
+        grease_d_stamp "$stage/package" > "$stage/stamp"
+        mv -T "$stage/package" "$package"
+        mv -T "$stage/stamp" "$stamp"
+    fi
+    engine_output=$package/bin/grease
+}
+
+build_grease_python2() {
     python_source=$repo/Python-2.7.13
     python_build=$grease_build/python2
     python_prefix=$grease_build/python2-prefix
     python=$python_build/python
-    output=$grease_build/bin/grease
-    [ -e "$repo/.git" ] || return 0
-
-    state="$(revision "$checkout") $(revision "$repo")"
-    if [ ! -x "$output" ] || needs_state_build grease "$state"; then
+    engine_output=$grease_build/bin/grease-python2
+    if [ ! -x "$engine_output" ] || needs_state_build grease-python2 "$state"; then
         printf '%s\n' 'building Grease from its pinned source'
-        rm -rf "$grease_build"
-        mkdir -p "$grease_build/bin"
+        rm -rf "$python_build" "$python_prefix"
+        rm -f "$grease_build/bin/python2"
         cp -R "$python_source" "$python_build"
+        # Recent glibc declares sinpi. Keep CPython 2.7.13's private
+        # implementation under a distinct name in the build copy only.
+        sed 's/sinpi(/python2_sinpi(/g' "$python_source/Modules/mathmodule.c" \
+            > "$python_build/Modules/mathmodule.c"
 
         # Grease's development interpreter is Python 2.  Its vendored source
         # is intentionally built outside the checkout so feeding a newer
@@ -94,18 +143,67 @@ build_grease() {
             printf 'PYTHONPATH="%s:%s/vendor"\n' "$repo" "$repo"
             printf 'export PYTHONPATH\n'
             printf 'exec "%s" "%s/bin/oils_for_unix.py" ysh "$@"\n' "$python" "$repo"
-        } > "$output"
-        chmod 0755 "$output"
-        mark_state_built grease "$state"
+        } > "$stage/launcher"
+        chmod 0755 "$stage/launcher"
+        mv -f "$stage/launcher" "$engine_output"
+        mark_state_built grease-python2 "$state"
     fi
-
-    expected=grease=42
-    actual=$($output -c 'var answer = 6 * 7; write -- "grease=$answer"')
-    [ "$actual" = "$expected" ] || {
-        printf 'Grease smoke returned:\n%s\n' "$actual" >&2
-        return 1
-    }
 }
+
+build_grease() (
+    checkout=$workspace/grease
+    repo=$checkout/source
+    grease_build=$build_root/grease
+    output=$grease_build/bin/grease
+    engine=${CATFOOD_GREASE_ENGINE:-python2}
+    case $engine in
+        python2) [ -e "$repo/.git" ] || exit 0 ;;
+        d) [ -e "$repo/.git" ] || { echo 'Grease D requires the source submodule' >&2; exit 1; } ;;
+        *) echo 'CATFOOD_GREASE_ENGINE must be python2 or d' >&2; exit 2 ;;
+    esac
+    grease_head=$(revision "$checkout")
+    source_pin=$(git -C "$checkout" rev-parse HEAD:source)
+    [ "$(revision "$repo")" = "$source_pin" ] || { echo 'Grease source pin mismatch' >&2; exit 1; }
+    state="$grease_head $source_pin"
+    build_root=$(cd "$build_root" && pwd -P)
+    reference=$grease_build/bin/grease-python2
+    for path in "$grease_build" "$grease_build/bin" "$output" "$reference" "$stamps" \
+            "$stamps/grease" "$stamps/grease-python2" "$build_root/grease-d" "$stamps/grease-d-$grease_head"; do
+        [ ! -L "$path" ] || { printf 'Refusing Grease symlink %s\n' "$path" >&2; exit 1; }
+    done
+    mkdir -p "$grease_build/bin"
+    stage=$(mktemp -d "$build_root/.grease.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+
+    if [ -e "$reference" ] && ! head -c 64 "$reference" | grep -Fxq '# catfood Grease source launcher'; then
+        printf 'Unmanaged Grease reference %s; leaving it alone\n' "$reference" >&2
+        exit 1
+    fi
+    # Recognise launchers from the original two-hash builder, retaining
+    # their prefix and stamp across a switch to the D package.
+    if [ -e "$output" ]; then
+        [ -f "$output" ] || { echo 'Expected a regular Grease executable' >&2; exit 1; }
+        previous=$(cat "$stamps/grease")
+        if [ ! -e "$reference" ] && head -c 64 "$output" | grep -Fxq '# catfood Grease source launcher'; then
+            ln "$output" "$reference"
+            mark_state_built grease-python2 "$previous"
+        elif [ ! "$output" -ef "$reference" ] && [ ! "$output" -ef "$build_root/grease-d/${previous%% *}/bin/grease" ]; then
+            printf 'Unmanaged Grease executable %s; leaving it alone\n' "$output" >&2
+            exit 1
+        fi
+    fi
+    case $engine in
+        d) build_grease_d ;;
+        python2) build_grease_python2 ;;
+    esac
+    grease_smoke "$engine_output"
+    if [ ! "$engine_output" -ef "$output" ]; then
+        ln "$engine_output" "$stage/grease"
+        mv -f "$stage/grease" "$output"
+    fi
+    printf '%s\n' "$state" > "$stage/state"
+    mv -f "$stage/state" "$stamps/grease"
+)
 
 build_idric() {
     repo=$workspace/Idric
