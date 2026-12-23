@@ -38,8 +38,8 @@ git init -q -b main "$CATFOOD_TEST_SEED"
 git -C "$CATFOOD_TEST_SEED" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m initial
 workspace=$work/workspace
 mkdir -p "$workspace" "$work/bin"
-git clone -q "$CATFOOD_TEST_SEED" "$workspace/ib"
-git clone -q "$CATFOOD_TEST_SEED" "$workspace/grease"
+git clone -q --single-branch --branch main "$CATFOOD_TEST_SEED" "$workspace/ib"
+git clone -q --single-branch --branch main "$CATFOOD_TEST_SEED" "$workspace/grease"
 git -C "$workspace/ib" remote set-url origin https://github.com/isomorphisms/ib.git
 git -C "$workspace/grease" remote set-url origin https://github.com/isomorphisms/grease.git
 
@@ -86,18 +86,21 @@ export PATH CATFOOD_ROOT CATFOOD_MANIFEST CATFOOD_CHECKOUTS
 CATFOOD_ROOT=$workspace
 CATFOOD_MANIFEST=$work/tools.tsv
 CATFOOD_CHECKOUTS=$work/checkouts.tsv
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\tnone\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tnone\n' > "$CATFOOD_MANIFEST"
 
 sh "$root/catfood" register ib workbench "$workspace/ib" >/dev/null
 sh "$root/catfood" where ib | grep -F "$workspace/ib" >/dev/null
 git -C "$CATFOOD_TEST_SEED" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m update
+# Both old clones must survive the removal of main and track the new names.
+git -C "$CATFOOD_TEST_SEED" branch -m ib
+git -C "$CATFOOD_TEST_SEED" branch grease
 expected=$(git -C "$CATFOOD_TEST_SEED" rev-parse HEAD)
 "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/feed.log" 2>&1
 test "$(git -C "$workspace/ib" rev-parse HEAD)" = "$expected"
 test "$(git -C "$workspace/ib" remote get-url origin)" = https://github.com/isomorphisms/ib.git
 
 for undeclared_policy in skip recursive; do
-    printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\t%s\n' "$undeclared_policy" > "$CATFOOD_MANIFEST"
+    printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\t%s\n' "$undeclared_policy" > "$CATFOOD_MANIFEST"
     if "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/undeclared-$undeclared_policy-feed.log" 2>&1; then
         echo 'reference policy without declarations was accepted' >&2
         exit 1
@@ -106,7 +109,7 @@ for undeclared_policy in skip recursive; do
     if sh "$root/doctor.sh" > "$work/undeclared-$undeclared_policy-doctor.log" 2>&1; then :; fi
     grep -F "marked $undeclared_policy without declared submodules" "$work/undeclared-$undeclared_policy-doctor.log" >/dev/null
 done
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\tnone\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tnone\n' > "$CATFOOD_MANIFEST"
 
 git -C "$workspace/ib" remote set-url origin https://github.com/dilapidated-shed/ib.git
 sh "$root/catfood" where ib | grep -F "$workspace/ib" >/dev/null
@@ -116,6 +119,12 @@ fi
 CATFOOD_DEPTH=1 sh "$root/bootstrap.sh" > "$work/bootstrap.log" 2>&1
 test "$(git -C "$workspace/grease" rev-parse HEAD)" = "$expected"
 test "$(git -C "$workspace/grease" remote get-url origin)" = https://github.com/isomorphisms/grease.git
+
+for project in ib grease; do
+    test "$(git -C "$workspace/$project" rev-parse --abbrev-ref '@{upstream}')" = "origin/$project"
+    git -C "$workspace/$project" show-ref --verify --quiet refs/heads/main
+    git -C "$workspace/$project" fetch -q origin
+done
 
 git -C "$workspace/ib" remote set-url origin https://github.com/unrelated/ib.git
 if sh "$root/catfood" where ib > "$work/unrelated.out" 2>&1; then
@@ -143,7 +152,7 @@ git -C "$CATFOOD_TEST_SEED" update-index --add --cacheinfo "160000,$reference_co
 git -C "$CATFOOD_TEST_SEED" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m 'declare reference'
 
 rm -f "$work/bin/submodule-calls"
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\tskip\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tskip\n' > "$CATFOOD_MANIFEST"
 "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/skip-feed.log" 2>&1
 grep -F 'reference submodules intentionally skipped' "$work/skip-feed.log" >/dev/null
 test ! -e "$workspace/ib/reference/.git"
@@ -158,7 +167,7 @@ if [ -f "$work/bin/submodule-calls" ] && grep -E '^(sync|update)$' "$work/bin/su
     exit 1
 fi
 
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\tnone\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tnone\n' > "$CATFOOD_MANIFEST"
 if "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/none-feed.log" 2>&1; then
     echo 'none policy accepted declared references' >&2
     exit 1
@@ -167,7 +176,7 @@ grep -F 'declared submodules require recursive or skip policy' "$work/none-feed.
 if sh "$root/doctor.sh" > "$work/none-doctor.log" 2>&1; then :; fi
 grep -F 'has untracked submodule policy' "$work/none-doctor.log" >/dev/null
 
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\trecursive\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\trecursive\n' > "$CATFOOD_MANIFEST"
 if sh "$root/doctor.sh" > "$work/uninitialized-doctor.log" 2>&1; then :; fi
 grep -F 'submodules are not at recorded commits' "$work/uninitialized-doctor.log" >/dev/null
 "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/recursive-feed.log" 2>&1
@@ -225,7 +234,7 @@ git -C "$workspace/ib" remote set-url origin https://github.com/unrelated/ib.git
 if sh "$root/doctor.sh" > "$work/origin-doctor.log" 2>&1; then :; fi
 grep -F 'origin does not match inventory' "$work/origin-doctor.log" >/dev/null
 
-printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tmain\tinvalid\n' > "$CATFOOD_MANIFEST"
+printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tinvalid\n' > "$CATFOOD_MANIFEST"
 if "$stage_one" "$root/update-tools.ysh" "$work/must-not-exist" 1 "$CATFOOD_MANIFEST" 0 > "$work/invalid-feed.log" 2>&1; then
     echo 'invalid manifest policy was accepted' >&2
     exit 1

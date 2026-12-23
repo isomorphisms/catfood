@@ -28,7 +28,7 @@ The entrypoint selects a device profile or workbench role:
 
 `termux` is generic/unknown Android identity; provisioning stops until a known profile is established. `hetzner` is an alias for `cloud`. See [TARGETS.md](TARGETS.md).
 
-[Kitchen](https://github.com/isomorphisms/kitchen) prepares and tests commands for these targets. Cat Food owns device identity, observed storage paths, and delivery records. Kitchen uses those records when checking a command for a particular device. See [Cat Food's device and storage observations](AGENTS.md#device-identity-and-storage-paths) and [Kitchen's provenance rules](https://github.com/isomorphisms/kitchen/blob/main/sources/catfood.md).
+[Kitchen](https://github.com/isomorphisms/kitchen) prepares and tests commands for these targets. Cat Food owns device identity, observed storage paths, and delivery records. Kitchen uses those records when checking a command for a particular device. See [Cat Food's device and storage observations](AGENTS.md#device-identity-and-storage-paths) and [Kitchen's provenance rules](https://github.com/isomorphisms/kitchen/blob/kitchen/sources/catfood.md).
 
 ## Android delivery
 
@@ -126,7 +126,7 @@ Local checkout presence is a separate fact from inventory membership. `./catfood
 
 For GitHub maintenance on a named Termux device, `./catfood github-maintenance install` acquires the declared support packages (including `gh`) and three checksum-pinned Kitchen files in `$CATFOOD_ROOT/packages/kitchen-github-transfer` (the default root is `~/opt`). It uses the existing Grease runtime to render and parse both supported transfer forms without executing either program. With `./catfood github-maintenance install /absolute/kitchen-checkout`, it reads the same reviewed bytes from that revision offline. An intact install can be reused offline.
 
-Run `./catfood doctor github` to check CLI availability, authentication and the installed recipe. It suppresses account output and prints the verified generator path. To print the direct command for a human, use `./catfood github-maintenance command SOURCE_OWNER REPOSITORY DESTINATION_OWNER`. Kitchen owns the [transfer procedure](https://github.com/isomorphisms/kitchen/blob/main/tasks/github-repository-transfer/HOW-TO-MOVE-A-GITHUB-REPOSITORY-TO-ANOTHER-ORGANIZATION.md). AICI tracks the [direct-command regression](https://github.com/isomorphisms/ai-ci/issues/191).
+Run `./catfood doctor github` to check CLI availability, authentication and the installed recipe. It suppresses account output and prints the verified generator path. To print the direct command for a human, use `./catfood github-maintenance command SOURCE_OWNER REPOSITORY DESTINATION_OWNER`. Kitchen owns the [transfer procedure](https://github.com/isomorphisms/kitchen/blob/kitchen/tasks/github-repository-transfer/HOW-TO-MOVE-A-GITHUB-REPOSITORY-TO-ANOTHER-ORGANIZATION.md). AICI tracks the [direct-command regression](https://github.com/isomorphisms/ai-ci/issues/191).
 
 New clones use the current repository addresses in `tools.tsv`. The finite,
 reviewed [repository alias list](repository-aliases.tsv) records former addresses,

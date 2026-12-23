@@ -292,7 +292,7 @@ def scoped_observation_sha(metadata ∈ dict[str, str], field ∈ str, value ∈
     return sha256_bytes(rendered.encode())
 
 def availability(root ∈ Path, relative ∈ str, data ∈ bytes) → str:
-    child ∈ subprocess.CompletedProcess ← subprocess.run(["git", "-C", str(root), "show", "origin/main:" + relative], capture_output=True)
+    child ∈ subprocess.CompletedProcess ← subprocess.run(["git", "-C", str(root), "show", "origin/catfood:" + relative], capture_output=True)
     child_code ∈ int ← child.returncode
     if child_code != 0:
         return "BRANCH_ONLY"
