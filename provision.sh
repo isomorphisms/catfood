@@ -118,6 +118,9 @@ install_packages() {
             libsqlite3-dev libssl-dev lua5.4 make ninja-build default-jdk-headless perl \
             pkg-config python3-venv rsync tk-dev tmux texinfo unzip uuid-dev vim w3m \
             xz-utils zlib1g-dev
+        if [ "${CATFOOD_GREASE_ENGINE:-python2}" = d ]; then
+            as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y ldc gawk
+        fi
     else
         printf '%s\n' 'cat food: no apt-get; expecting build dependencies to already exist' >&2
     fi

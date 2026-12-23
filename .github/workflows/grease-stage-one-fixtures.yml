@@ -6,10 +6,14 @@ on:
     paths:
       - bootstrap.sh
       - build-tools.sh
+      - provision.sh
+      - refresh.sh
+      - followers/accept-x86.sh
       - update-tools.ysh
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - tests/grease-linux-d.grease
       - catfood
       - workspace/github-maintenance.sh
       - workspace/kitchen-transfer.sha256
@@ -30,10 +34,14 @@ on:
     paths:
       - bootstrap.sh
       - build-tools.sh
+      - provision.sh
+      - refresh.sh
+      - followers/accept-x86.sh
       - update-tools.ysh
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - tests/grease-linux-d.grease
       - catfood
       - workspace/github-maintenance.sh
       - workspace/kitchen-transfer.sha256
@@ -72,9 +80,9 @@ jobs:
     concurrency:
       group: grease-stage-one-fixtures-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
       cancel-in-progress: ${{ needs.scope.outputs.cancel_previous == 'true' }}
-    # The inherited Grease bootstrap still builds its vendored Python 2.
+    # Keep the reference fixtures and exercise the opt-in D engine separately.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CATFOOD_JOBS: '2'
     steps:
@@ -98,7 +106,7 @@ jobs:
         shell: sh
         run: |
           mkdir -p "$CATFOOD_ROOT"
-          git clone --depth 1 --recurse-submodules --shallow-submodules \
+          git clone --depth 1 --branch grease --recurse-submodules --shallow-submodules \
             https://github.com/dilapidated-shed/grease.git "$CATFOOD_ROOT/grease"
           git -C "$CATFOOD_ROOT/grease" rev-parse HEAD
           git -C "$CATFOOD_ROOT/grease/source" rev-parse HEAD
@@ -160,6 +168,15 @@ jobs:
         if: steps.admission.outputs.run == 'true'
         shell: sh
         run: sh tests/repository-identities.sh
+      - name: Exercise Linux D selection and switchback in a private workbench
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ldc gawk libreadline-dev
+          AICI_ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0" \
+            CATFOOD_TEST_ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar" \
+            "$CATFOOD_TEST_STAGE_ONE" tests/grease-linux-d.grease --ci
       - name: Record direct validation
         if: steps.admission.outputs.run == 'true'
         shell: sh

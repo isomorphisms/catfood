@@ -61,6 +61,7 @@ Overrides:
   CATFOOD_ROOT=/path/to/workspace
   CATFOOD_INSTALL_CSVKIT=0|1  optional Python 3 CSV commands on Android
   CATFOOD_BUILD_TOOLS=0|1
+  CATFOOD_GREASE_ENGINE=python2|d  workbench source builds
   CATFOOD_INSTALL_YSH=0|1
   CATFOOD_CHECKOUTS=/path/to/machine-local-checkouts.tsv
 EOF
@@ -134,6 +135,10 @@ Branch: grease
 Canonical workbench checkout: $CATFOOD_ROOT/grease
 Local presence: use ./catfood where grease; do not assume the checkout exists.
 Cat Food role: stage-one shell bootstrap, fed separately before tools.tsv.
+
+The default workbench engine is python2. On Linux x86-64 with glibc, set
+CATFOOD_GREASE_ENGINE=d for a pinned Icky D build during provisioning or
+catfood-update. This requires a Grease checkout with host/linux-d.mk.
 
 Cat Food keeps Grease outside tools.tsv because it supplies the shell used to feed the remaining workbench. See bootstrap.sh for the exact bootstrap path and the Grease checkout itself for repository-specific command help.
 EOF

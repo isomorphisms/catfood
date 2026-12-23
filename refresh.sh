@@ -33,7 +33,11 @@ if [ "${CATFOOD_BUILD_TOOLS:-1}" != 0 ]; then
         sh "$root/build-tools.sh"
 
     # Expose outputs produced by the build without another manifest fetch.
-    if [ -x "$workspace/bin/grease" ] && \
+    build_root=${CATFOOD_BUILD_ROOT:-$workspace/.build}
+    if [ "${CATFOOD_GREASE_ENGINE:-python2}" = d ]; then
+        # The fresh D build must refresh its own links, including on first use.
+        grease_runner=$build_root/grease/bin/grease
+    elif [ -x "$workspace/bin/grease" ] && \
        "$workspace/bin/grease" -c 'echo' >/dev/null 2>&1; then
         grease_runner=$workspace/bin/grease
     elif [ -x "$workspace/bin/ysh" ] && \
@@ -45,7 +49,8 @@ if [ "${CATFOOD_BUILD_TOOLS:-1}" != 0 ]; then
     fi
     CATFOOD_ROOT=$workspace CATFOOD_LINKS_ONLY=1 \
         "$grease_runner" "$root/update-tools.ysh" \
-            "$workspace" "${CATFOOD_DEPTH:-12}" "$root/tools.tsv" 1
+            "$workspace" "${CATFOOD_DEPTH:-12}" "$root/tools.tsv" 1 "$build_root" \
+            "${CATFOOD_GREASE_ENGINE:-python2}"
 fi
 
 CATFOOD_ROOT=$workspace CATFOOD_PREFIX=$prefix \
