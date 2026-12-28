@@ -40,9 +40,21 @@ jobs:
           persist-credentials: false
       - name: Bootstrap prerequisites and MinGW SDK
         run: make -f windows/Makefile dependencies
+      - name: Restore the exact Linux to Win64 compiler
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: _stage
+          key: cross-ick-ubuntu2404-amd64-mingw-v1-702ccba5bc45e20e48164c7423ef85e1b5457273
       - name: Build ICK for Windows targets and check Icky C syntax
         id: compiler
         run: make -f windows/Makefile qualify
+      - name: Save cross compiler only after the PE check
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: _stage
+          key: cross-ick-ubuntu2404-amd64-mingw-v1-702ccba5bc45e20e48164c7423ef85e1b5457273
       - name: Build MuJS shell and pretty printer
         if: always() && steps.compiler.outcome == 'success'
         run: make -f windows/Makefile mujs
