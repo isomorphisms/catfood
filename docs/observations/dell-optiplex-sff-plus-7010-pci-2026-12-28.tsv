@@ -1,0 +1,19 @@
+vendor_id	device_id	subsystem_id	revision	class_name	description	pnputil_status	get_pnpdevice_status	driver_name	extension_driver_names	manufacturer	class_guid
+1344	5411	01001344	01	SCSIAdapter	Standard NVM Express Controller	Started	OK	stornvme.inf	-	Standard NVM Express Controller	{4d36e97b-e325-11ce-bfc1-08002be10318}
+8086	A74F	0BD01028	01	System	Intel(R) GNA Scoring Accelerator module	Started	OK	oem17.inf	-	Intel Corporation	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AA4	0BD01028	11	System	Intel(R) SPI (flash) Controller - 7AA4	Stopped	OK	oem24.inf	-	INTEL	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AE0	0BD01028	11	USB	Intel(R) USB 3.20 eXtensible Host Controller - 1.20 (Microsoft)	Started	OK	usbxhci.inf	-	Generic USB xHCI Host Controller	{36fc9e60-c465-11cf-8056-444553540000}
+8086	7AE8	0BD01028	11	System	Intel(R) Management Engine Interface #1	Started	OK	oem72.inf	oem53.inf	Intel	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AF0	40908086	11	Net	Intel(R) Wi-Fi 6E AX211 160MHz	Started	OK	oem84.inf	-	Intel Corporation	{4d36e972-e325-11ce-bfc1-08002be10318}
+8086	7ACC	0BD01028	11	System	Intel(R) Serial IO I2C Host Controller - 7ACC	Started	OK	oem48.inf	-	Intel Corporation	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	A703	0BD01028	01	System	PCI standard host CPU bridge	Started	OK	machine.inf	-	(Standard system devices)	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AA3	0BD01028	11	System	Intel(R) SMBus - 7AA3	Stopped	OK	oem24.inf	-	INTEL	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AE2	0BD01028	11	HDC	Standard SATA AHCI Controller	Started	OK	mshdc.inf	-	Standard SATA AHCI Controller	{4d36e96a-e325-11ce-bfc1-08002be10318}
+8086	A71D	0BD01028	01	System	Intel(R) Innovation Platform Framework Processor Participant	Started	OK	oem81.inf	oem58.inf	Intel	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AEB	0BD01028	11	Ports	Intel(R) Active Management Technology - SOL (COM3)	Started	OK	oem71.inf	oem19.inf,oem70.inf	Intel	{4d36e978-e325-11ce-bfc1-08002be10318}
+8086	1A1C	0BD01028	11	Net	Intel(R) Ethernet Connection (17) I219-LM	Started	OK	oem50.inf	-	Intel	{4d36e972-e325-11ce-bfc1-08002be10318}
+8086	7A83	0BD01028	11	System	Intel(R) LPC Controller/eSPI Controller (Q670) - 7A83	Started	OK	oem24.inf	-	INTEL	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	A780	0BD01028	04	Display	Intel(R) UHD Graphics 770	Started	OK	oem75.inf	oem1.inf,oem2.inf,oem9.inf,oem16.inf,oem36.inf,oem37.inf,oem55.inf,oem61.inf,oem73.inf,oem83.inf,oem86.inf	Intel Corporation	{4d36e968-e325-11ce-bfc1-08002be10318}
+8086	A74D	0BD01028	01	System	Intel(R) PCIe RC 060 (x4) G4 - A74D	Started	OK	oem44.inf	-	INTEL	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AD0	0BD01028	11	System	High Definition Audio Controller	Started	OK	hdaudbus.inf	oem79.inf	Microsoft	{4d36e97d-e325-11ce-bfc1-08002be10318}
+8086	7AA7	0BD01028	11	System	Intel(R) Shared SRAM - 7AA7	Stopped	OK	oem24.inf	-	INTEL	{4d36e97d-e325-11ce-bfc1-08002be10318}
