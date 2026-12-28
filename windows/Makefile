@@ -50,6 +50,6 @@ mujs:
 micropython:
 	git -C _micropython submodule update --init --depth 1 lib/micropython-lib
 	$(MAKE) -C _micropython/mpy-cross -j$(JOBS)
-	$(MAKE) -C _micropython/ports/windows -j$(JOBS) CROSS_COMPILE=$(TARGET)- CC="$(CCWIN)" LD="$(CCWIN)" MICROPY_USE_READLINE=0 CFLAGS_EXTRA=-Wno-error
+	$(MAKE) -C _micropython/ports/windows -j$(JOBS) CROSS_COMPILE=$(TARGET)- CC="$(CCWIN)" LD="$(CCWIN)" MICROPY_USE_READLINE=1 CFLAGS_EXTRA=-Wno-error
 	cp _micropython/ports/windows/build-standard/micropython.exe $(OUT)/
 	$(TARGET)-objdump -f $(OUT)/micropython.exe | grep 'file format pei-x86-64'

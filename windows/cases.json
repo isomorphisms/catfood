@@ -1239,7 +1239,8 @@
       "data_lang/j8_libc_test.c"
     ],
     "run": [],
-    "expected": "6 passed, 0 failed"
+    "expected": "6 passed, 0 failed",
+    "patch": "oils-j8.patch"
   },
   {
     "name": "oils",

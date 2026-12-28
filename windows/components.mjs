@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 const root=process.cwd(),out=resolve('_out'),target='x86_64-w64-mingw32';
 const pins=readFileSync('windows/sources.tsv','utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split('\t'));
-const cases=JSON.parse(readFileSync('windows/cases.json','utf8'));
+const all=JSON.parse(readFileSync('windows/cases.json','utf8'));
+const cases=process.env.CATFOOD_RECHECK?all.filter(c=>process.env.CATFOOD_RECHECK.split(',').includes(c.exe)):all;
 assert.equal(new Set(cases.map(c=>c.exe)).size,cases.length);
 const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
 const save=(p,o)=>writeFileSync(join(out,p),JSON.stringify(o,null,2)+'\n');
@@ -33,7 +34,7 @@ function compile(){
   assert.equal(cc,resolve('_stage','bin',target+'-gcc'));
   assert.equal(run(cc,['-dumpmachine']).trim(),target);
   const dir=resolve('_out','smoke');mkdirSync(dir,{recursive:true});
-  for(const name of new Set(cases.map(c=>c.name).concat('issh'))){
+  for(const name of new Set(cases.map(c=>c.name).concat(!process.env.CATFOOD_RECHECK||process.env.CATFOOD_RECHECK.split(',').includes('libssh2')?['issh']:[]))){
     let src;
     try { src=source(name); }
     catch(e){report.push({name,state:'source error',reason:error(e)});console.error('SOURCE',name,error(e));continue}

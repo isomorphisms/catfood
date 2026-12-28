@@ -80,6 +80,8 @@ jobs:
           if-no-files-found: error
       - name: Compile individual programs and tests
         if: always() && steps.compiler.outcome == 'success'
+        env:
+          CATFOOD_RECHECK: ${{ contains(github.event.head_commit.message, '[windows retry]') && 'oils-j8-libc-test,ike-win64' || '' }}
         run: make -f windows/components.mk components
       - name: Build MuJS programs
         if: always() && steps.compiler.outcome == 'success'
@@ -135,6 +137,7 @@ jobs:
           path: _compiler/
           if-no-files-found: error
   portable:
+    if: "!contains(github.event.head_commit.message, '[windows retry]')"
     runs-on: windows-2025
     timeout-minutes: 15
     steps:

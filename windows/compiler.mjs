@@ -17,6 +17,8 @@ if(process.argv[2]==='build'){
   const [cc,...flags]=process.argv.slice(3);
   assert.equal(cc,resolve('_stage/bin/x86_64-w64-mingw32-gcc'));
   const support=join(src,'support/c');
+  const header=join(support,'idris_net.h');
+  writeFileSync(header,readFileSync(header,'utf8').replace('<Ws2tcpip.h>','<ws2tcpip.h>'));
   const sources=readdirSync(support).filter(f=>f.endsWith('.c')).concat(['windows/win_utils.c','windows/win_hack.c']);
   const dll=join(kit,'libidris2_support.dll');
   run(cc,[...flags,'-O2','-DWIN32_LEAN_AND_MEAN','-shared','-o',dll,...sources,'-lws2_32'],{cwd:support});
