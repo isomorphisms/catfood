@@ -2,12 +2,13 @@ name: ICK Win64 components and runtime checks
 on:
   push:
     branches: [build/windows-x64-optiplex]
-    paths: [windows/components.mjs, windows/compiler.mjs, windows/check.cmd, windows/check.cjs, windows/cases.json, windows/components.mk, windows/ike-win64.patch, .github/workflows/windows-components.yml]
+    paths: [windows/components.mjs, windows/compiler.mjs, windows/replay.mjs, windows/check.cmd, windows/check.cjs, windows/cases.json, windows/components.mk, windows/ike-win64.patch, .github/workflows/windows-components.yml]
 permissions:
   contents: read
   actions: read
 jobs:
   cross:
+    if: "!contains(github.event.head_commit.message, '[run packaged checks]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -97,7 +98,7 @@ jobs:
           if-no-files-found: error
   exercise:
     needs: cross
-    if: always() && !cancelled()
+    if: always() && !cancelled() && needs.cross.result != 'skipped'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -118,7 +119,7 @@ jobs:
           if-no-files-found: error
   compiler:
     needs: cross
-    if: always() && !cancelled()
+    if: always() && !cancelled() && needs.cross.result != 'skipped'
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -137,7 +138,7 @@ jobs:
           path: _compiler/
           if-no-files-found: error
   portable:
-    if: "!contains(github.event.head_commit.message, '[windows retry]')"
+    if: "!contains(github.event.head_commit.message, '[windows retry]') && !contains(github.event.head_commit.message, '[run packaged checks]')"
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -186,4 +187,77 @@ jobs:
           copy windows\check.cjs "Cat Food\"
           copy windows\check.cmd "Cat Food\"
           rmdir /s /q "Cat Food\python\packages\bin"
+          call "Cat Food\check.cmd"
+  replay:
+    if: contains(github.event.head_commit.message, '[run packaged checks]')
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tested-idric-programs
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/languages'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-ithon-environment
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/python'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-lua
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/lua'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-kleinian-groups
+          run-id: 52396061503
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/kleinian-groups'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-jq
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/jq'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-miller
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/miller'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: win64-compiled
+          run-id: 52399257306
+          github-token: ${{ github.token }}
+          path: first
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: win64-compiled
+          run-id: 52400322361
+          github-token: ${{ github.token }}
+          path: second
+      - name: Combine original outputs and retest with the upstream Greatest summary
+        run: node windows/replay.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: win64-replay
+          path: _out/
+          if-no-files-found: error
+      - name: Check the relocated user package from a path containing spaces
+        if: always()
+        shell: cmd
+        run: |
+          copy windows\check.cjs "Cat Food\"
+          copy windows\check.cmd "Cat Food\"
+          rmdir /s /q "Cat Food\python\packages\bin"
+          xcopy /E /I /Q /Y "_out" "Cat Food\native"
           call "Cat Food\check.cmd"

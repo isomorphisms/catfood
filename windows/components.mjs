@@ -72,6 +72,12 @@ function compile(){
 function test(){
   assert.equal(process.platform,'win32');assert.equal(process.arch,'x64');
   const targets=JSON.parse(readFileSync(join(out,'compile.json'),'utf8')).filter(c=>c.state==='built');
+  for(const target of targets){
+    const recipe=cases.find(r=>r.name===target.name&&r.exe===target.exe);
+    assert.ok(recipe,'Missing recipe for '+target.exe);
+    assert.deepEqual(recipe.args,target.args);assert.deepEqual(recipe.run,target.run);
+    target.expected=recipe.expected;
+  }
   for(const [name,exe,args,expected] of [['ick','ick-glyphs',[]],['mujs','mujs',['test.js'],'42'],['mujs','mujs-pp',['test.js'],'print'],['micropython','micropython',['-c','print(6*7)'],'42']]){
     const file=join(out,exe+'.exe');
     if(existsSync(file))targets.unshift({name,exe,run:args,expected,global:true,sha256:hash(file)});
@@ -107,7 +113,7 @@ function test(){
         const failure=spawnSync(file,['error'],{cwd,encoding:'utf8'});
         assert.equal(failure.status,1);assert.match(failure.stderr,/7/);
       }
-      const entry={name,exe,state:ok?'pass':'fail',status:r.status,summary:r.error?.message||log.trim().slice(0,420)};
+      const entry={name,exe,state:ok?'pass':'fail',status:r.status,summary:r.error?.message||(log.length>500?log.slice(0,160)+' ... '+log.trim().slice(-275):log.trim())};
       report.push(entry);console.log(entry.state,exe,ok?'':entry.summary);
     }catch(e){report.push({name,exe,state:'fail',summary:error(e)});console.log('FAIL',exe,error(e))}
     save('windows-tests.json',report);
