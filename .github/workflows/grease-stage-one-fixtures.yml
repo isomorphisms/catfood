@@ -29,6 +29,12 @@ on:
       - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
+      - fdroid-deploy.ysh
+      - fdroid-check-deployed.ysh
+      - fdroid-source-libraries.pi
+      - fdroid-mr.grease
+      - tests/fdroid-submission.grease
+      - ci/shell-boundary.tsv
       - .github/workflows/grease-stage-one-fixtures.yml
   pull_request:
     paths:
@@ -57,6 +63,12 @@ on:
       - tests/android-experimental-apk.grease
       - tests/android-apk-acquisition.grease
       - tests/android-installed-apk.grease
+      - fdroid-deploy.ysh
+      - fdroid-check-deployed.ysh
+      - fdroid-source-libraries.pi
+      - fdroid-mr.grease
+      - tests/fdroid-submission.grease
+      - ci/shell-boundary.tsv
       - .github/workflows/grease-stage-one-fixtures.yml
 
 permissions:
@@ -130,6 +142,18 @@ jobs:
           ref: 9d530f4ad51f5b0a09c3e74dbe45cac5bb6d52d3
           path: .ithon
           persist-credentials: false
+      - name: Test F-Droid submission against local Git remotes
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        env:
+          ITHON_PYTHON: /usr/bin/python3
+        run: |
+          if [ ! -f /usr/lib/python3/dist-packages/yaml/__init__.py ]; then
+            sudo apt-get update
+            sudo apt-get install -y python3-yaml
+          fi
+          PATH="$GITHUB_WORKSPACE/.ithon:$PATH" "$CATFOOD_TEST_STAGE_ONE" \
+            tests/fdroid-submission.grease "$CATFOOD_TEST_STAGE_ONE"
       - name: Exercise APK delivery selection and byte verification
         if: steps.admission.outputs.run == 'true'
         shell: sh

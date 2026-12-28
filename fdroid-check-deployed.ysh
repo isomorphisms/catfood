@@ -20,15 +20,15 @@ var FDROID_PACKAGES = get(ENV, 'FDROID_PACKAGES', 'https://f-droid.org/packages'
 
 usage() {
     cat <<'USAGE'
-usage: fdroid-check-deployed APP_ID [--version VERSION] [--branch BRANCH]
+usage: fdroid-check-deployed APP_ID [--version VERSION] [--branch BRANCH] [--mr IID]
 
 Check both sides of an F-Droid submission:
   * GitLab merge-request state and all ordinary MR comments
   * the live F-Droid package API and public package page
   * an expected version, when --version is supplied
 
-Without --branch, the merge request is matched to metadata/APP_ID.yml rather
-than simply taking the latest F-Droid merge request from the fork.
+Use --mr with the upstream merge request number for an exact lookup.
+The fork, target, optional branch and metadata/APP_ID.yml must all agree.
 
 The command exits successfully only when the MR is merged and the app is
 visible in F-Droid. With --version, that version must also be published.
@@ -81,29 +81,8 @@ print_comments() {
     fi
 }
 
-find_app_mr() {
-    candidates=$1
-    metadata_path=metadata/$app_id.yml
-
-    if [ -n "$branch" ]; then
-        printf '%s' "$candidates" | jq -c --argjson fork "$fork_id" \
-            '[.[] | select(.source_project_id == $fork)] | first // empty'
-        return 0
-    fi
-
-    for iid in $(printf '%s' "$candidates" | jq -r --argjson fork "$fork_id" \
-        '.[] | select(.source_project_id == $fork) | .iid')
-    do
-        diffs=$(gitlab_get "/projects/$upstream_id/merge_requests/$iid/diffs?per_page=100")
-        if printf '%s' "$diffs" | jq -e --arg path "$metadata_path" \
-            'any(.[]; .new_path == $path or .old_path == $path)' >/dev/null
-        then
-            printf '%s' "$candidates" | jq -c --argjson iid "$iid" \
-                '[.[] | select(.iid == $iid)] | first // empty'
-            return 0
-        fi
-    done
-}
+tools=$(dirname -- "$0")
+source "$tools/fdroid-mr.grease"
 
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
     usage
@@ -122,9 +101,18 @@ app_id=$1
 shift
 expected_version=
 branch=
+requested_iid=
 
 while [ "$#" -gt 0 ]; do
     case $1 in
+        --mr)
+            [ "$#" -ge 2 ] || { usage >&2; exit 2; }
+            case $2 in
+                ''|0*|*[!0-9]*) printf '%s\n' 'expected a positive merge request number' >&2; exit 2 ;;
+            esac
+            requested_iid=$2
+            shift 2
+            ;;
         --version)
             [ "$#" -ge 2 ] || { printf '%s\n' 'fdroid-check-deployed: --version needs a value' >&2; exit 2; }
             expected_version=$2
@@ -152,21 +140,25 @@ upstream_json=$(project_json "$GITLAB_UPSTREAM")
 fork_id=$(printf '%s' "$fork_json" | jq -r '.id')
 upstream_id=$(printf '%s' "$upstream_json" | jq -r '.id')
 
-target_q=$(uri "$GITLAB_UPSTREAM_BRANCH")
-mr_path="/projects/$upstream_id/merge_requests?scope=all&state=all&target_branch=$target_q&order_by=updated_at&sort=desc&per_page=100"
-if [ -n "$branch" ]; then
-    mr_path="$mr_path&source_branch=$(uri "$branch")"
+if [ -n "$requested_iid" ]; then
+    mr=$(gitlab_get "/projects/$upstream_id/merge_requests/$requested_iid")
+    check_submission_identity "$mr" && [ "$(printf '%s' "$mr" | jq -r '.iid')" = "$requested_iid" ] &&
+        touches_metadata "$requested_iid" || { echo 'Merge request does not match this submission.' >&2; exit 1; }
+else
+    mr=$(find_submission all)
 fi
-
-mrs=$(gitlab_get "$mr_path")
-mr=$(find_app_mr "$mrs")
 
 if [ -z "$mr" ]; then
     printf '%s\n' 'MR:       not found for this app'
     failures=1
 else
     iid=$(printf '%s' "$mr" | jq -r '.iid')
-    full=$(gitlab_get "/projects/$upstream_id/merge_requests/$iid")
+    if [ -n "$requested_iid" ]; then
+        full=$mr
+    else
+        full=$(gitlab_get "/projects/$upstream_id/merge_requests/$iid")
+        check_submission_identity "$full" || { echo 'Merge request identity changed.' >&2; exit 1; }
+    fi
     mr_state=$(printf '%s' "$full" | jq -r '.state')
     printf 'MR:       %s\n' "$(printf '%s' "$full" | jq -r '.web_url')"
     printf 'State:    %s\n' "$mr_state"
@@ -190,6 +182,11 @@ http_code=$(curl -sS -o "$package_tmp" -w '%{http_code}' "$FDROID_API/$(uri "$ap
 
 if [ "$http_code" = 200 ]; then
     package_name=$(jq -r '.packageName // empty' < "$package_tmp")
+    if [ "$package_name" != "$app_id" ]; then
+        printf 'Package mismatch. Expected %s, got %s\n' "$app_id" "$package_name" >&2
+        rm -f "$package_tmp"
+        exit 1
+    fi
     suggested_code=$(jq -r '.suggestedVersionCode // "not reported"' < "$package_tmp")
     latest=$(jq -r '[.packages[]?] | sort_by(.versionCode) | last | if . == null then "none" else "\(.versionName) (\(.versionCode))" end' < "$package_tmp")
     printf 'API:      visible as %s\n' "${package_name:-$app_id}"

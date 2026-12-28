@@ -116,7 +116,7 @@ install_packages() {
             libbz2-dev libcurl4-openssl-dev libdeflate-dev libexpat1-dev libffi-dev \
             libgdbm-dev libgmp-dev liblua5.4-dev liblzma-dev libncurses-dev libpcre2-dev libreadline-dev \
             libsqlite3-dev libssl-dev lua5.4 make ninja-build default-jdk-headless perl \
-            pkg-config python3-venv rsync tk-dev tmux texinfo unzip uuid-dev vim w3m \
+            pkg-config python3-venv python3-yaml rsync tk-dev tmux texinfo unzip uuid-dev vim w3m \
             xz-utils zlib1g-dev
         if [ "${CATFOOD_GREASE_ENGINE:-python2}" = d ]; then
             as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y ldc gawk
