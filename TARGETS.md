@@ -81,12 +81,6 @@ required, incompatible and unresolved companion cells without claiming that a
 build ran. See `docs/android-companion-builds.md`. Its output must be checked
 and bound by the shared AICI/Flexible Pipes producer before publication.
 
-## Observed Windows host
-
-The [Dell OptiPlex SFF Plus 7010](hosts/dell-optiplex-sff-plus-7010.md) profile records
-Windows 11 Pro, CPU, memory and PCI devices. It adds no `CATFOOD_TARGET`
-value. Native Windows builds remain unverified.
-
 ## SDF for lightweight public demos
 
 Consider SDF first when a demo needs a public process and a small amount of
