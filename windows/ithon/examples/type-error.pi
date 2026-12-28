@@ -1,0 +1,2 @@
+print("This line should never execute.")
+logical_processors ∈ int ← "twenty-four"

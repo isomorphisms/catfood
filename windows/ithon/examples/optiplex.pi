@@ -1,0 +1,5 @@
+# An arithmetic check with the i7-13700 core counts. No hardware probe.
+performance_cores ∈ int ← 8
+efficiency_cores ∈ int ← 8
+logical_processors ∈ int ← 2 × performance_cores + efficiency_cores
+print(logical_processors)

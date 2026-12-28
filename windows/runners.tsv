@@ -1,0 +1,2 @@
+workflow	job	runs_on	reason
+.github/workflows/windows-programs.yml	windows	windows-2025	Compile x64 PE programs and execute Windows CMD, Win32 and dependency checks on the target OS family.

@@ -1,0 +1,46 @@
+name: Windows inventory and native tests
+on:
+  push:
+    branches: [build/windows-x64-optiplex]
+    paths: ['windows/**', '.github/workflows/windows-programs.yml', 'tools.tsv', 'bootstrap.sh']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: isomorphisms/ai-ci/github@1231e751431a924376be8873466dd3685ee0f9a5
+        with:
+          exceptions: windows/runners.tsv
+      - name: Check each pinned source and its available build entry points
+        run: node windows/inventory.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-source-inspection
+          path: _inventory/
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        product: [gopeed, kleinian-groups, ithon, internetarchive, bookreader, manimi, Cayley, Conway, theta, L]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the pinned product and exercise it on Windows
+        run: node windows/host.mjs ${{ matrix.product }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-x64-${{ matrix.product }}
+          path: _out/
+          if-no-files-found: error
