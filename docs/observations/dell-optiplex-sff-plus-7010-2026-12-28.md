@@ -1,6 +1,6 @@
 # Dell OptiPlex SFF Plus 7010 on Windows
 
-[Host profile (TSV)](../docs/observations/dell-optiplex-sff-plus-7010-2026-12-28.tsv) · [PCI devices and drivers (TSV)](../docs/observations/dell-optiplex-sff-plus-7010-pci-2026-12-28.tsv)
+[Host profile (TSV)](dell-optiplex-sff-plus-7010-2026-12-28.tsv) · [PCI devices and drivers (TSV)](dell-optiplex-sff-plus-7010-pci-2026-12-28.tsv)
 
 This profile records one PC from Windows reports supplied on 2026-12-28.
 The model name can apply to multiple machines. Cat Food has no Windows

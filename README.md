@@ -28,10 +28,6 @@ The entrypoint selects a device profile or workbench role:
 
 `termux` is generic/unknown Android identity; provisioning stops until a known profile is established. `hetzner` is an alias for `cloud`. See [TARGETS.md](TARGETS.md).
 
-The [Dell OptiPlex SFF Plus 7010 profile](hosts/dell-optiplex-sff-plus-7010.md)
-records the CPU, memory and PCI devices reported by Windows 11 Pro.
-Windows provisioning and native builds remain unverified.
-
 [Kitchen](https://github.com/isomorphisms/kitchen) prepares and tests commands for these targets. Cat Food owns device identity, observed storage paths, and delivery records. Kitchen uses those records when checking a command for a particular device. See [Cat Food's device and storage observations](AGENTS.md#device-identity-and-storage-paths) and [Kitchen's provenance rules](https://github.com/isomorphisms/kitchen/blob/kitchen/sources/catfood.md).
 
 ## Android delivery
