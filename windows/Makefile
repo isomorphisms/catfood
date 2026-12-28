@@ -6,8 +6,8 @@ STAGE := $(ROOT)/_stage
 OUT := $(ROOT)/_out
 ICK := $(STAGE)/bin/$(TARGET)-gcc
 RUNTIME := $(firstword $(wildcard /usr/lib/gcc/$(TARGET)/*-posix))
-CCWIN = $(ICK) -B$(RUNTIME)/ -B/usr/$(TARGET)/lib/ -isystem /usr/$(TARGET)/include -L$(RUNTIME) -L/usr/$(TARGET)/lib -fno-link-libatomic -static -s
-JOBS ?= 3
+CCWIN = $(ICK) -B$(ROOT)/_crt/ -B/usr/$(TARGET)/lib/ -isystem /usr/$(TARGET)/include -L$(RUNTIME) -L/usr/$(TARGET)/lib -static -s
+JOBS ?= 4
 export LC_ALL := C.UTF-8
 
 .PHONY: dependencies qualify mujs micropython
@@ -24,7 +24,15 @@ $(ICK):
 	$(MAKE) -C _build/objects -j$(JOBS) all-gcc > _build/compiler.log
 	$(MAKE) -C _build/objects install-gcc >> _build/compiler.log
 
+compiler: $(ICK)
+
 qualify: $(ICK)
+	mkdir -p _crt
+	cp -L $(RUNTIME)/*.o _crt/
+	test -e _crt/crtbegin.o
+	test -e _crt/crtend.o
+	case "$($(CCWIN) -print-prog-name=cc1)" in "$(STAGE)"/*) : ;; *) exit 1 ;; esac
+	$(CCWIN) --version
 	test "$$($(ICK) -dumpmachine)" = $(TARGET)
 	mkdir -p $(OUT)
 	$(CCWIN) -std=c17 -O2 _aici/ick-host/assignment-arrow.c -o $(OUT)/ick-glyphs.exe

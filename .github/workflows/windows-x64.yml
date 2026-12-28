@@ -45,16 +45,18 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: _stage
-          key: cross-ick-ubuntu2404-amd64-mingw-v1-702ccba5bc45e20e48164c7423ef85e1b5457273
-      - name: Build ICK for Windows targets and check Icky C syntax
-        id: compiler
-        run: make -f windows/Makefile qualify
-      - name: Save cross compiler only after the PE check
+          key: cross-ick-ubuntu2404-amd64-mingw-v2-702ccba5bc45e20e48164c7423ef85e1b5457273
+      - name: Install ICK for the Windows target
+        run: make -f windows/Makefile compiler
+      - name: Cache only the staged compiler and requalify on every use
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: _stage
-          key: cross-ick-ubuntu2404-amd64-mingw-v1-702ccba5bc45e20e48164c7423ef85e1b5457273
+          key: cross-ick-ubuntu2404-amd64-mingw-v2-702ccba5bc45e20e48164c7423ef85e1b5457273
+      - name: Check ICK frontend identity, Icky C syntax and PE machine
+        id: compiler
+        run: make -f windows/Makefile qualify
       - name: Build MuJS shell and pretty printer
         if: always() && steps.compiler.outcome == 'success'
         run: make -f windows/Makefile mujs
