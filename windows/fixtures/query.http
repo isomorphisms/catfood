@@ -1,0 +1,5 @@
+POST /graphql HTTP/1.0
+Content-Type: application/json
+Content-Length: 210
+
+{"query":"query { jobSearch(location: { radius: 5, radiusUnit: MILES, where: \"Ann Arbor, MI\" }, what: \"\\\"π 😀 proofs\\\"\", limit: 25) { results { job { title sourceEmployerName } } } }","variables":{}}

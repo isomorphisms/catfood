@@ -1,0 +1,121 @@
+name: Portable Cat Food programs for Windows
+on:
+  push:
+    branches: [build/windows-x64-optiplex]
+    paths: ['windows/portable.mjs', 'windows/fixtures/**', '.github/workflows/windows-portable.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p _policy/.github/workflows _policy/windows
+          cp .github/workflows/windows-portable.yml _policy/.github/workflows/
+          cp windows/portable-runners.tsv _policy/windows/
+      - uses: isomorphisms/ai-ci/github@1231e751431a924376be8873466dd3685ee0f9a5
+        with:
+          root: _policy
+          exceptions: windows/portable-runners.tsv
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: idric-linux-x86_64-43745214326
+          path: _archive
+          run-id: 43745214326
+          github-token: ${{ github.token }}
+      - run: node windows/portable.mjs compile
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: portable-idric-programs
+          path: _kit/
+          if-no-files-found: error
+  exercise:
+    needs: compile
+    if: always() && !cancelled()
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-idric-programs
+          path: _kit
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-node
+          path: _kit/node
+          run-id: 52397354031
+          github-token: ${{ github.token }}
+      - run: node windows/portable.mjs test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tested-idric-programs
+          path: _kit/
+          if-no-files-found: error
+  hosted:
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-ithon
+          path: _kit/ithon
+          run-id: 52397354031
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-irk
+          path: _kit/irk
+          run-id: 52397354031
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-computer-science
+          path: _kit/computer-science
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-csvkit
+          path: _csv
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-internetarchive
+          path: _ia
+          run-id: 52396061503
+          github-token: ${{ github.token }}
+      - run: node windows/portable.mjs python
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: portable-ithon-environment
+          path: _kit/
+          if-no-files-found: error
+  lua:
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node windows/portable.mjs lua
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: portable-lua
+          path: _kit/
+          if-no-files-found: error

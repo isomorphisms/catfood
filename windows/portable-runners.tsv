@@ -1,0 +1,4 @@
+workflow	job	runs_on	reason
+.github/workflows/windows-portable.yml	exercise	windows-2025	Exercise CMD launchers with the packaged Windows Node interpreter.
+.github/workflows/windows-portable.yml	hosted	windows-2025	Install and exercise Python 3.12 x64 binary dependencies with the redistributable interpreter.
+.github/workflows/windows-portable.yml	lua	windows-2025	Resolve the UCRT64 Lua package and check the Windows interpreter and bytecode compiler.
