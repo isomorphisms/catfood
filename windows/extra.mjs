@@ -31,7 +31,7 @@ const verifyPE=(file)=>{
   state.checks.push(basename(file)+' PE32+ AMD64');
 };
 const python=(...args)=>run('py.exe',['-3.12','-X','utf8','-B',...args]);
-const powershell=(...args)=>run('powershell.exe',['-NoProfile','-Command',...args]);
+const powershell=(...args)=>run('pwsh.exe',['-NoProfile','-Command',...args]);
 const download=(url,file)=>run('curl.exe',['-fsSL','--retry','3',url,'-o',file]);
 const verify=(p,manifest)=>{
   const digest=hash(readFileSync(join(src,p)));
@@ -57,7 +57,8 @@ async function build(){
     }
     case 'irk':{
       for(const p of ['irk.py','name_types.py','emit_r.py','read_source.py','requirements.txt','examples','tests','README.md','model'])copy(p);
-      python('-m','pip','install','-r','requirements.txt');
+      python('-m','pip','install','-r','requirements.txt','tokenizers==0.22.2');
+      writeFileSync(join(dest,'windows-requirements.txt'),'-r requirements.txt\ntokenizers==0.22.2\n');
       python('irk.py','examples/downsize_image.irk','-o',join(dest,'downsize.R'));
       assert.match(readFileSync(join(dest,'downsize.R'),'utf8'),/downsize_image/);
       state.checks.push('compiled exact-name example to R');
@@ -79,7 +80,7 @@ async function build(){
       python('papercraft/build-joining-key.py','--check');copy('papercraft');
       state.checks.push('papercraft check');
       const orig=readFileSync(join(src,'kq.py'),'utf8');
-      const py3=orig.replace(/^( *)print(?: (.+))?$/gm,(_,indent,s)=>indent+'print('+(s||'')+')');
+      const py3=orig.replace('import random','import random, colorsys').replace('vtk.vtkMath.HSVToRGB(', 'colorsys.hsv_to_rgb(').replace(/^( *)print(?: (.+))?$/gm,(_,indent,s)=>indent+'print('+(s||'')+')');
       writeFileSync(join(dest,'kq.py'),py3);
       copy('math_functions.py');copy('kq.py','original-kq.py.txt');
       const pos=py3.indexOf('iren.Initialize()');assert.ok(pos>0);
@@ -96,7 +97,7 @@ async function build(){
     case 'ithon':{
       const embed='python-3.12.10-embed-amd64.zip';
       download('https://www.python.org/ftp/python/3.12.10/'+embed,embed);
-      powershell('Expand-Archive '+embed+' -DestinationPath runtime');
+      python('-m','zipfile','-e',embed,'runtime');
       const exe=join(src,'runtime/python.exe');
       verifyPE(exe);
       powershell("if ((Get-AuthenticodeSignature .\\runtime\\python.exe).Status -ne 'Valid') {throw 'Unverified signature'}");
@@ -136,10 +137,19 @@ async function build(){
       const out=run('venv/Scripts/csvcut.exe',['-c','y','in.csv'],{encoding:'utf8'});
       assert.equal(out.trim().replaceAll('\r',''),'y\n3');state.checks.push('offline install and csvcut');break;
     }
+    case 'yt-shorts':{
+      const exe=join(dest,'image_draw_oracle.exe');
+      run('go',['build','-trimpath','-ldflags=-s -w','-o',exe,'ci/testdata/image_draw_oracle.go']);verifyPE(exe);
+      const input=resolve('_kleinian','example.png');
+      run(exe,[input,input,'12','22',join(dest,'composite.png')]);
+      const b=readFileSync(join(dest,'composite.png'));
+      assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);
+      state.checks.push('PNG composition reference');break;
+    }
     case 'node':{
-      const release=process.version, dir='node-'+release+'-win-x64',base='https://nodejs.org/dist/'+release+'/';
+      const release='v22.24.0', dir='node-'+release+'-win-x64',base='https://nodejs.org/dist/'+release+'/';
       download(base+dir+'.zip',dir+'.zip');download(base+'SHASUMS256.txt','sha.txt');verify(dir+'.zip','sha.txt');
-      powershell('Expand-Archive '+dir+'.zip -DestinationPath node');
+      python('-m','zipfile','-e',dir+'.zip','node');
       copy('node/'+dir+'/node.exe');copy('node/'+dir+'/LICENSE');verifyPE(join(dest,'node.exe'));
       assert.equal(run(join(dest,'node.exe'),['-v'],{encoding:'utf8'}).trim(),release);state.checks.push('node '+release);break;
     }
