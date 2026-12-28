@@ -1,0 +1,2 @@
+workflow	job	runs_on	reason
+.github/workflows/windows-extra.yml	extra	windows-2025	Exercise Windows x64 packages, Windows-specific runtimes, and the IR gnuwin32 prerequisites.
