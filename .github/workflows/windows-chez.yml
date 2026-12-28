@@ -1,0 +1,43 @@
+name: Test packaged Idric with Windows Chez
+on:
+  push:
+    branches: [build/windows-x64-optiplex]
+    paths: [windows/chez.mjs, .github/workflows/windows-chez.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p _policy/.github/workflows _policy/windows
+          cp .github/workflows/windows-chez.yml _policy/.github/workflows/
+          cp windows/chez-runners.tsv _policy/windows/
+      - uses: isomorphisms/ai-ci/github@1231e751431a924376be8873466dd3685ee0f9a5
+        with:
+          root: _policy
+          exceptions: windows/chez-runners.tsv
+  compiler:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: idric-win64-input
+          run-id: 52400322361
+          github-token: ${{ github.token }}
+          path: _compiler
+      - name: Exercise compiler with Chez and a real Node output
+        run: node windows/chez.mjs test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: idric-win64
+          path: _compiler/
+          if-no-files-found: error
