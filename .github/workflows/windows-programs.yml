@@ -2,7 +2,7 @@ name: Windows inventory and native tests
 on:
   push:
     branches: [build/windows-x64-optiplex]
-    paths: ['windows/**', '.github/workflows/windows-programs.yml', 'tools.tsv', 'bootstrap.sh']
+    paths: ['windows/ithon/**', 'windows/host.mjs', 'windows/inventory.mjs', 'windows/runners.tsv', 'windows/sources.tsv', '.github/workflows/windows-programs.yml', 'tools.tsv', 'bootstrap.sh']
 permissions:
   contents: read
 jobs:
@@ -13,8 +13,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Stage the two Windows workflows for the runner policy check
+        run: |
+          mkdir -p _policy/.github/workflows _policy/windows
+          cp .github/workflows/windows-programs.yml .github/workflows/windows-x64.yml _policy/.github/workflows/
+          cp windows/runners.tsv _policy/windows/
       - uses: isomorphisms/ai-ci/github@1231e751431a924376be8873466dd3685ee0f9a5
         with:
+          root: _policy
           exceptions: windows/runners.tsv
       - name: Check each pinned source and its available build entry points
         run: node windows/inventory.mjs

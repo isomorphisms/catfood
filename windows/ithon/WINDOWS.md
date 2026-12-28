@@ -36,4 +36,4 @@ are excluded.
 
 The hosted Ithon entry point passed file, command-line, syntax, static-type
 and file-extension checks on Linux x86-64 with Python 3.12.16 and 3.13.5.
-Windows launcher and runtime execution remain unverified.
+See `build.json` in the Windows artifact for the results of the CMD tests.

@@ -17,7 +17,7 @@ const state={id,repository,branch,sha,runner:process.platform,os:release(),arch:
 const run=(cmd,args=[],opts={})=>{
   console.log('>',cmd,...args);
   state.command_log.push([cmd,...args]);
-  return execFileSync(cmd,args,{cwd:src,stdio:'inherit',timeout:1200000,...opts});
+  return execFileSync(cmd,args,{cwd:src,stdio:opts.encoding?['ignore','pipe','pipe']:'inherit',timeout:1200000,...opts});
 };
 const git=(...args)=>run('git',args,{encoding:'utf8'}).trim();
 const npm=(...args)=>run('cmd.exe',['/d','/c','npm.cmd',...args]);
@@ -96,8 +96,11 @@ async function build(){
       state.checks.push('rendered 160x160 PNG');break;
     }
     case 'ithon':{
-      for(const p of ['ithon_host.py','Lib/ithon_frontend.py','Lib/ithon_static.py','Lib/ithon_run.py'])copy(p,p);
+      for(const p of ['README.md','ithon_host.py','Lib/ithon_frontend.py','Lib/ithon_static.py','Lib/ithon_run.py'])copy(p,p);
       cpSync(resolve('windows/ithon'),dest,{recursive:true});
+      for(const line of readFileSync(join(dest,'sources.tsv'),'utf8').trim().split(/\r?\n/).slice(1)){
+        const [file,,digest]=line.split('\t');assert.equal(hash(readFileSync(join(dest,file))),digest);
+      }
       const cmd=['/d','/c','ithon.cmd'];
       const good=run('cmd.exe',[...cmd,'examples\\optiplex.pi'],{cwd:dest,encoding:'utf8'});
       assert.equal(good.trim(),'24');
