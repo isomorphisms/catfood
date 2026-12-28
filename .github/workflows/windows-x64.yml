@@ -1,0 +1,62 @@
+name: ICK Windows x64 cross-build
+on:
+  push:
+    branches: [build/windows-x64-optiplex]
+    paths: [windows/Makefile, .github/workflows/windows-x64.yml]
+permissions:
+  contents: read
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/ick
+          ref: 702ccba5bc45e20e48164c7423ef85e1b5457273
+          path: _ick
+          persist-credentials: false
+          submodules: true
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/ai-ci
+          ref: 1231e751431a924376be8873466dd3685ee0f9a5
+          path: _aici
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: dilapidated-shed/micropython
+          ref: a129b2fba1a3348088c94d0462eef16d20874dea
+          path: _micropython
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ArtifexSoftware/mujs
+          ref: a968144dcf3516635e3cb02d1849ccb4401d3668
+          path: _mujs
+          persist-credentials: false
+      - name: Bootstrap prerequisites and MinGW SDK
+        run: make -f windows/Makefile dependencies
+      - name: Build ICK for Windows targets and check Icky C syntax
+        id: compiler
+        run: make -f windows/Makefile qualify
+      - name: Build MuJS shell and pretty printer
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/Makefile mujs
+      - name: Build MicroPython Windows port
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/Makefile micropython
+      - name: Hash Windows outputs
+        if: always() && steps.compiler.outcome == 'success'
+        working-directory: _out
+        run: sha256sum *.exe > SHA256SUMS
+      - name: Retain executables and compiler identity
+        if: always() && steps.compiler.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ick-windows-x64
+          path: _out/
+          if-no-files-found: error
