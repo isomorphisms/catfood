@@ -1,0 +1,30 @@
+section	key	value	evidence	notes
+source	submitted_date	2026-12-28	user_report	Capture times unknown
+source	pci_table	dell-optiplex-sff-plus-7010-pci-2026-12-28.tsv	user_report	Sibling file with one row per connected PCI device
+identity	manufacturer	Dell Inc.	Win32_ComputerSystem	Manufacturer
+identity	model	OptiPlex SFF Plus 7010	Win32_ComputerSystem	Model
+os	product	Microsoft Windows 11 Pro	Win32_OperatingSystem	Caption
+os	version	10.0.26300	Win32_OperatingSystem	Version
+os	build	26300	Win32_OperatingSystem	BuildNumber
+os	architecture	64-bit	Win32_OperatingSystem	OSArchitecture
+cpu	name	13th Gen Intel(R) Core(TM) i7-13700	Win32_Processor	Name
+cpu	physical_cores	16	Win32_Processor	NumberOfCores
+cpu	logical_cores	24	Win32_Processor	NumberOfLogicalProcessors
+memory	total_physical_bytes	16853479424	Win32_ComputerSystem	TotalPhysicalMemory
+platform	chipset	Intel Q670	pnputil	8086:7A83
+gpu	chip	Intel(R) UHD Graphics 770	pnputil	8086:A780
+accelerator	gna	Intel(R) GNA Scoring Accelerator module	pnputil	8086:A74F
+storage	nvme_controller	Standard NVM Express Controller	pnputil	1344:5411
+storage	sata_controller	Standard SATA AHCI Controller	pnputil	8086:7AE2
+network	wifi	Intel(R) Wi-Fi 6E AX211 160MHz	pnputil	8086:7AF0
+network	ethernet	Intel(R) Ethernet Connection (17) I219-LM	pnputil	8086:1A1C
+pci	connected_count	18	pnputil	/enum-devices /connected /bus PCI
+pci	started_count	15	pnputil	Status = Started
+pci	stopped_count	3	pnputil	Status = Stopped
+pci	ok_count	18	Get-PnpDevice	Present PCI devices with Status = OK
+cpu_spec	architecture	x86_64	Intel SKU 230490	Intel 64
+cpu_spec	performance_cores	8	Intel SKU 230490	Processor specification
+cpu_spec	efficiency_cores	8	Intel SKU 230490	Processor specification
+cpu_spec	instruction_extensions	SSE4.1,SSE4.2,AVX2	Intel SKU 230490	Execution untested
+source	cpu_spec	https://www.intel.com/content/www/us/en/products/sku/230490/intel-core-i713700-processor-30m-cache-up-to-5-20-ghz/specifications.html	Intel	Processor model reference
+support	windows_build	NOT_VERIFIED	user_report	No compiler, linker or execution result supplied
