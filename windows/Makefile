@@ -31,7 +31,7 @@ qualify: $(ICK)
 	cp -L $(RUNTIME)/*.o _crt/
 	test -e _crt/crtbegin.o
 	test -e _crt/crtend.o
-	case "$($(CCWIN) -print-prog-name=cc1)" in "$(STAGE)"/*) : ;; *) exit 1 ;; esac
+	case "$$($(CCWIN) -print-prog-name=cc1)" in "$(STAGE)"/*) : ;; *) exit 1 ;; esac
 	$(CCWIN) --version
 	test "$$($(ICK) -dumpmachine)" = $(TARGET)
 	mkdir -p $(OUT)

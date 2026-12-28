@@ -1,0 +1,1429 @@
+[
+  {
+    "name": "ai-ci",
+    "exe": "aici-android-signing",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "src/aici_android_signing.c"
+    ],
+    "run": [
+      "self-test",
+      "android-signing/tests/cases.tsv",
+      "android-signing/identities.tsv"
+    ],
+    "expected": "SELF_TEST_PASS"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-defect-registration",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "src/aici_defect_registration.c"
+    ],
+    "run": [
+      "self-test",
+      "incidents/2026-10-holomorphic-generated-test-proxy"
+    ],
+    "expected": "AICI-DEFECT-REGISTRATION-SELF-TEST pass=1"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-fp16-baseline",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "compiler_backends/fp16_baseline.c",
+      "-lm"
+    ],
+    "run": [
+      "--self-test"
+    ],
+    "expected": "PASS  FP16 baseline self-test"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-assignments",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "c-source/assignments.c"
+    ],
+    "run": [
+      "inventory",
+      "c-source/tests/good.c"
+    ],
+    "expected": "ordinary_assignments"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-stage-verdict",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "stage-verdict/src/aici_stage_verdict.c"
+    ],
+    "run": [
+      "self-test",
+      "stage-verdict/tests/cases.tsv",
+      "stage-verdict/tests"
+    ],
+    "expected": "stage-verdict-self-test"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-meta-corpus",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "tests/semantic-oracles/meta-corpus/aici_meta_corpus.c"
+    ],
+    "run": [
+      "verify-dispositions",
+      "tests/semantic-oracles/meta-corpus/dispositions.tsv"
+    ],
+    "expected": "AICI-META-CORPUS-DISPOSITIONS cases=26 complete=26"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-ike-receipt",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "ike/verify_receipt.c"
+    ],
+    "run": [
+      "verify",
+      "ike/tests/fixtures/good.tsv",
+      "fixture:ikfile-v1"
+    ]
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-followers",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "src/aici_followers.c"
+    ],
+    "run": [
+      "verify",
+      "followers/jobs",
+      "followers/receipts"
+    ],
+    "expected": "follower jobs"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-static-stdio",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "ick-host/static-stdio.c"
+    ],
+    "run": []
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-make-screen-fixtures",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "framebuffer/tests/make_screen_fixtures.c"
+    ],
+    "run": [
+      "."
+    ]
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-android-frame-diff",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "framebuffer/verify_android_screens.c"
+    ],
+    "run": [
+      "before.rgb",
+      "after.rgb"
+    ],
+    "expected": "ANDROID_FRAME_DIFF_PASS"
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-subpixel-receipt",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "subpixel/receipt_check.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-leray-exact-01",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "research/leray-exact-01/accept.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ai-ci",
+    "exe": "aici-equality",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "src/aici_equality.c",
+      "-lm",
+      "-lwinpthread"
+    ],
+    "run": [
+      "assignment",
+      "equality/tests/ragged-signal.txt",
+      "left",
+      "right"
+    ],
+    "expected": "THIS INFORMATION IS NOT TRUE"
+  },
+  {
+    "name": "ib",
+    "exe": "ib-google-discovery-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Inative/android",
+      "tests/test_google_discovery.c"
+    ],
+    "run": [],
+    "expected": "PASS first readable Google result ends discovery"
+  },
+  {
+    "name": "ib",
+    "exe": "ib-binder-flags-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Inative/android",
+      "tests/test_binder_flags.c"
+    ],
+    "run": [],
+    "expected": "PASS exact Binder direction"
+  },
+  {
+    "name": "ib",
+    "exe": "ib-keep-native-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Inative/android",
+      "tests/test_keep_native.c",
+      "native/android/ib_keep_share.c"
+    ],
+    "run": [],
+    "expected": "keep-native-utf8=PASS"
+  },
+  {
+    "name": "ib",
+    "exe": "ib-prepaint-v1-oracle",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Inative/android",
+      "tests/prepaint_v1_oracle.c"
+    ],
+    "run": [
+      "tests/fixtures/ib-html/example.prepaint"
+    ],
+    "expected": "independent-prepaint-v1: PASS"
+  },
+  {
+    "name": "ib",
+    "exe": "ib-verify-keep-argv",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Inative/android",
+      "tests/verify_keep_argv.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-factor-drag",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "_/build/tests/factor_drag_test.c",
+      "-lm"
+    ],
+    "run": []
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-complex-math",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "code/complex_math_ick.c",
+      "_/build/tests/complex_math_test.c",
+      "-lm"
+    ],
+    "run": []
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-scene",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "code/wegert_function.c",
+      "code/wegert_view.c",
+      "code/wegert_scene.c",
+      "_/build/tests/test_wegert_scene.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "Wegert scene tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-function",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "code/wegert_function.c",
+      "_/build/tests/test_wegert_function.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "Wegert function tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-placement-controls",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "code/wegert_placement_controls.c",
+      "_/build/tests/test_wegert_placement_controls.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "placement control tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-gesture",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "_/build/tests/test_gesture_state.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "gesture state tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-factor",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "_/build/tests/test_factor_state.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "factor state tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-factor-snap",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "_/build/tests/test_factor_snap.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "factor snap tests passed"
+  },
+  {
+    "name": "wegert",
+    "exe": "wegert-polynomial-text",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Icode",
+      "code/complex_math_ick.c",
+      "_/build/tests/test_polynomial_text.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "polynomial text tests passed"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "compact-unit-direction-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Igeometry",
+      "geometry/tests/compact_unit_direction_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS compact S2 / unit-pure-quaternion direction codec"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "compact-acceleration-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Iaccelerometer/model",
+      "-Iaccelerometer/command",
+      "accelerometer/tests/compact_acceleration_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS compact acceleration codec"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "error-study",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Iaccelerometer/model",
+      "-Iaccelerometer/command",
+      "accelerometer/tests/error_study.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS production error remains comfortably below one seventh"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "accelerometer-snapshot-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Iaccelerometer/model",
+      "-Iaccelerometer/command",
+      "accelerometer/tests/accelerometer_snapshot_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS shared accelerometer snapshot semantics"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "inspection-fixture",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Iaccelerometer/model",
+      "-Iaccelerometer/command",
+      "accelerometer/tests/inspection_fixture.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "What the screen shows"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "clipboard-test-utf8",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-Iandroid-clipboard",
+      "android-clipboard/utf8.c",
+      "android-clipboard/test_utf8.c"
+    ],
+    "run": [],
+    "expected": "PASS: standard UTF-8/UTF-16 clipboard conversion"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "pad-model-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Imath-characters/app/src/main/c",
+      "math-characters/app/src/main/c/pad_model.c",
+      "math-characters/app/src/test-c/pad_model_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "pad_model_test: all checks passed"
+  },
+  {
+    "name": "utilities-android-phone-user",
+    "exe": "pad-ui-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-Imath-characters/app/src/main/c",
+      "math-characters/app/src/main/c/pad_model.c",
+      "math-characters/app/src/main/c/pad_ui.c",
+      "math-characters/app/src/test-c/pad_ui_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "pad_ui_test: all checks passed"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-scene",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/billiard.c",
+      "src/scene.c",
+      "src/scene_ops.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "P 50 64 73"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-explorer-scene",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/explorer.c",
+      "src/cylinders.c",
+      "src/flow.c",
+      "src/periods.c",
+      "src/affine.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "src/explorer_scene_ops.c",
+      "-lm"
+    ],
+    "run": [
+      "4",
+      "0",
+      "1"
+    ],
+    "expected": "P 52 68 78"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/billiard.c",
+      "tests/test_billiard.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "billiard rectangle/corner/unfold/modulus: PASS"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-polygon-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_polygon.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-POLY-01 bounded certified kernel: PASS"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-surface-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_surface.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-UNFOLD-02"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-flow-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/flow.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_flow.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-FLOW-03"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-cylinders-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/cylinders.c",
+      "src/flow.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_cylinders.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-CYL-04"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-periods-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/periods.c",
+      "src/affine.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_periods.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-MODULI-05"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-experiments-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/experiments.c",
+      "src/cylinders.c",
+      "src/flow.c",
+      "src/periods.c",
+      "src/affine.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "tests/test_experiments.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-ORBIT-06: deterministic"
+  },
+  {
+    "name": "billiard",
+    "exe": "billiard-explorer-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Isrc",
+      "src/explorer.c",
+      "src/cylinders.c",
+      "src/flow.c",
+      "src/periods.c",
+      "src/affine.c",
+      "src/surface.c",
+      "src/polygon.c",
+      "src/billiard.c",
+      "src/scene.c",
+      "tests/test_explorer.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "BIL-DEVICE-07 host controls"
+  },
+  {
+    "name": "flower",
+    "exe": "flower-annular-mechanics",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "crochet/stitch_ledger.c",
+      "crochet/material_geometry.c",
+      "crochet/annular_mechanics.c",
+      "crochet/test_annular_mechanics.c",
+      "-lm"
+    ],
+    "run": [
+      "flower-report.tsv",
+      "flower-mesh.obj",
+      "flower-fine.obj",
+      "flower-markers.tsv"
+    ],
+    "expected": "annular stretching/bending"
+  },
+  {
+    "name": "flower",
+    "exe": "flower-material-geometry",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "crochet/stitch_ledger.c",
+      "crochet/material_geometry.c",
+      "crochet/test_material_geometry.c",
+      "-lm"
+    ],
+    "run": [
+      "--mesh",
+      "material.obj"
+    ],
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-raytracer-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_raytracer.c",
+      "native/surfer_vecmath.c",
+      "native/surfer_raytracer_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "SURFER prepared-surface C ray tracer: PASS"
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-surface-store-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "-DSURFER_SURFACE_STORE_TESTING",
+      "native/surfer_raytracer.c",
+      "native/surfer_vecmath.c",
+      "native/surfer_surface_store.c",
+      "native/surfer_surface_store_test.c",
+      "-lwinpthread",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS copied PreparedSurface ownership and render borrowing"
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-frame-output-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "-DSURFER_SURFACE_STORE_TESTING",
+      "-DSURFER_FRAME_OUTPUT_TESTING",
+      "native/surfer_raytracer.c",
+      "native/surfer_vecmath.c",
+      "native/surfer_surface_store.c",
+      "native/surfer_frame_output.c",
+      "native/surfer_frame_output_test.c",
+      "-lwinpthread",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "PASS copied native render pixels and failure preservation"
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-render-session-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "-DSURFER_SURFACE_STORE_TESTING",
+      "-DSURFER_RENDER_SESSION_TESTING",
+      "native/surfer_raytracer.c",
+      "native/surfer_vecmath.c",
+      "native/surfer_surface_store.c",
+      "native/surfer_render_session.c",
+      "native/surfer_render_session_test.c",
+      "-lwinpthread",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "SURFER cooperative render sessions, publication and ownership: PASS"
+  },
+  {
+    "name": "learn-toki-pona",
+    "exe": "toki-pona-quiz-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iapp/src/main/c",
+      "app/src/main/c/quiz_model.c",
+      "app/src/main/c/quiz_model_test.c"
+    ],
+    "run": [
+      "quizzes.txt"
+    ],
+    "expected": "PASS parsed 56 Toki Pona exercises"
+  },
+  {
+    "name": "analytic-continuation",
+    "exe": "holomorphic-walk-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iandroid/app/src/main/cpp",
+      "android/app/src/main/cpp/holomorphic_walk.c",
+      "tests/test_holomorphic_walk.c",
+      "-lwinpthread",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "holomorphic workers ready: count=3"
+  },
+  {
+    "name": "coefficient-root-dance",
+    "exe": "polynomial-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "tests/polynomial_test.c",
+      "app/src/main/cpp/polynomial.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "variable-degree polynomial conversion checks passed"
+  },
+  {
+    "name": "hopf_fibration",
+    "exe": "hopf-math-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iapp/src/main/cpp",
+      "app/src/main/cpp/hopf_math.c",
+      "tests/hopf_math_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "hopf_math_test: ok"
+  },
+  {
+    "name": "indras-pearls",
+    "exe": "indras-launcher-icon",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iandroid/app/src/main/cpp",
+      "android/app/src/main/cpp/mobius_math.c",
+      "tools/generate_launcher_icon.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "</vector>"
+  },
+  {
+    "name": "indras-pearls",
+    "exe": "indras-mobius-math-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iandroid/app/src/main/cpp",
+      "android/app/src/main/cpp/mobius_math.c",
+      "android/app/src/main/cpp/renderer_packet.c",
+      "tests/mobius_math_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "deterministic mathematical assertions"
+  },
+  {
+    "name": "indras-pearls",
+    "exe": "indras-kleinian-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iandroid/app/src/main/cpp",
+      "android/app/src/main/cpp/original_kleinian.c",
+      "tests/original_kleinian_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "original-kleinian assertions passed"
+  },
+  {
+    "name": "indras-pearls",
+    "exe": "indras-trace-controls-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Iandroid/app/src/main/cpp",
+      "android/app/src/main/cpp/original_kleinian.c",
+      "android/app/src/main/cpp/original_trace_controls.c",
+      "tests/original_trace_controls_test.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "original trace-control assertions passed"
+  },
+  {
+    "name": "flower",
+    "exe": "flower-stitch",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "crochet/stitch_ledger.c",
+      "crochet/stitch_diagram.c",
+      "crochet/main.c",
+      "-lm"
+    ],
+    "run": [
+      "increasing",
+      "stitches.tsv",
+      "instructions.txt",
+      "stitches.svg",
+      "1"
+    ],
+    "expected": "counted stitches"
+  },
+  {
+    "name": "flower",
+    "exe": "flower-stitch-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "crochet/stitch_ledger.c",
+      "crochet/stitch_diagram.c",
+      "crochet/test_stitch.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "Flower stitch ledger: PASS"
+  },
+  {
+    "name": "zoneedit",
+    "exe": "zoneedit-navigation-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "tests/navigation.c",
+      "app/src/main/c/navigation.c"
+    ],
+    "run": [],
+    "expected": "PASS: 28 URL cases and internal/external frame boundaries"
+  },
+  {
+    "name": "game",
+    "exe": "game-compiler-proof",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "ick-luajit/compiler-proof.c"
+    ],
+    "run": [],
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-status-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_status_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "SURFER native status, validation and allocation propagation: PASS"
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-cancel-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_cancel_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": [],
+    "expected": "SURFER cooperative numerical cancellation: PASS"
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-specialization-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_specialization_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-lighting-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_lighting_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-original-frame-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_original_frame_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-original-ray-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_original_ray_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-camera-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_camera_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-antialias-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_antialias_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-original-tile-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "native/surfer_original_tile_test.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-original-workers-test",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-Inative",
+      "-DSURFER_RENDER_SESSION_TESTING",
+      "-DSURFER_SURFACE_STORE_TESTING",
+      "native/surfer_original_workers_test.c",
+      "native/surfer_render_session.c",
+      "native/surfer_surface_store.c",
+      "native/surfer_raytracer.c",
+      "native/surfer_vecmath.c",
+      "-lwinpthread",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "algebraic-variety-explorer-mobile",
+    "exe": "surfer-success-oracle",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "-fno-fast-math",
+      "-ffp-contract=off",
+      "-Wl,--stack,33554432",
+      "-DSURFER_STATUS_API",
+      "-Inative",
+      "-Inative/android",
+      "native/surfer_raytracer.c",
+      "native/android/presets.c",
+      "native/surfer_success_oracle.c",
+      "native/surfer_vecmath.c",
+      "-lm"
+    ],
+    "run": null,
+    "expected": ""
+  },
+  {
+    "name": "oils",
+    "exe": "oils-j8-libc-test",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-I.",
+      "data_lang/j8_libc.c",
+      "data_lang/j8_test_lib.c",
+      "data_lang/j8_libc_test.c"
+    ],
+    "run": [],
+    "expected": "6 passed, 0 failed"
+  },
+  {
+    "name": "oils",
+    "exe": "oils-create-process",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "win32/create-process.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ike",
+    "exe": "ike",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "ike.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ike",
+    "exe": "ike-aici-verifier",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "tests/aici-fixture/verifier.c"
+    ],
+    "run": [
+      "self-test"
+    ],
+    "expected": "aici-fixture-ok"
+  },
+  {
+    "name": "ish",
+    "exe": "ish-process-probe",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "_/test/probe.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ish",
+    "exe": "ish-launch",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "_/runtime/launch.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ir",
+    "exe": "ir-rpwd",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "code/src/gnuwin32/front-ends/rpwd.c"
+    ],
+    "run": [
+      "."
+    ],
+    "expected": "/"
+  },
+  {
+    "name": "ir",
+    "exe": "ir-open",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "code/src/gnuwin32/front-ends/open.c",
+      "-lshell32"
+    ],
+    "run": null
+  },
+  {
+    "name": "ir",
+    "exe": "ir-uuidgen",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "code/src/gnuwin32/installer/uuidgen.c",
+      "-lole32"
+    ],
+    "run": [
+      "1"
+    ],
+    "expected": "-"
+  },
+  {
+    "name": "programmers-keyboard",
+    "exe": "movement-reliability",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-DMOVEMENT_HOST_TEST",
+      "firmware/movement-rp2040/tests/reliability.c"
+    ],
+    "run": [],
+    "expected": "PASS movement maintained-code cases="
+  },
+  {
+    "name": "icu",
+    "exe": "icu-redirect-policy",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "tests/RedirectPolicyTests.c",
+      "-lssl",
+      "-lcrypto"
+    ],
+    "run": [],
+    "expected": "PASS configured HTTPS proxy"
+  },
+  {
+    "name": "chawan",
+    "exe": "chawan-gmifetch",
+    "args": [
+      "-std=c89",
+      "-O2",
+      "adapter/protocol/gmifetch.c",
+      "-lssl",
+      "-lcrypto"
+    ],
+    "run": null
+  },
+  {
+    "name": "sent.idr",
+    "exe": "sent",
+    "args": [
+      "-std=c99",
+      "-O2",
+      "-I.",
+      "-DVERSION=\"1\"",
+      "-D_XOPEN_SOURCE=600",
+      "sent.c",
+      "drw.c",
+      "util.c",
+      "-lm",
+      "-lXft",
+      "-lfontconfig",
+      "-lX11"
+    ],
+    "run": null
+  },
+  {
+    "name": "grease",
+    "exe": "grease-sensors",
+    "args": [
+      "-std=c11",
+      "-O2",
+      "-ffreestanding",
+      "-nostdlib",
+      "-Wl,-e,_start",
+      "commands/sensors/sensors.c",
+      "-landroid"
+    ],
+    "run": null
+  },
+  {
+    "name": "crawlspace",
+    "exe": "crawlspace",
+    "args": [
+      "-std=gnu17",
+      "-O2",
+      "src/crawlspace.c"
+    ],
+    "run": null
+  },
+  {
+    "name": "ike",
+    "exe": "ike-win64",
+    "args": [
+      "-std=c17",
+      "-O2",
+      "ike.c"
+    ],
+    "patch": "ike-win64.patch",
+    "run": [
+      "probe"
+    ],
+    "expected": "WINDOWS_IKE_OK"
+  }
+]

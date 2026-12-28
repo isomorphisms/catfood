@@ -1,0 +1,217 @@
+--- a/ike.c
++++ b/ike.c
+@@ -1,13 +1,20 @@
++#ifndef _WIN32
+ #define _POSIX_C_SOURCE 200809L
++#endif
+ 
+ #include <ctype.h>
+ #include <errno.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef _WIN32
++#include <stdint.h>
++#include <windows.h>
++#else
+ #include <sys/stat.h>
+ #include <sys/wait.h>
+ #include <unistd.h>
++#endif
+ 
+ typedef struct {
+     char **values;
+@@ -132,9 +139,9 @@
+ 
+ static char *owned_text(text_span text)
+ {
+-    char *copy ← strndup(text.begin, text.length);
+-    if (copy == NULL)
+-        die("out of memory");
++    char *copy ← xrealloc(NULL, text.length + 1);
++    memcpy(copy, text.begin, text.length);
++    copy[text.length] ← '\0';
+     return copy;
+ }
+ 
+@@ -213,6 +220,33 @@
+     return rule;
+ }
+ 
++static int read_source_line(char **line, size_t *capacity, FILE *file)
++{
++#ifdef _WIN32
++    size_t used ← 0;
++    int ch;
++    while ((ch ← fgetc(file)) != EOF) {
++        if (used + 1 >= *capacity) {
++            if (*capacity > SIZE_MAX ÷ 2)
++                die("Ikefile line too long");
++            *capacity ← *capacity == 0 ? 256 : *capacity × 2;
++            *line ← xrealloc(*line, *capacity);
++        }
++        (*line)[used++] ← (char)ch;
++        if (ch == '\n')
++            break;
++    }
++    if (ferror(file))
++        die("cannot read Ikefile");
++    if (used == 0)
++        return 0;
++    (*line)[used] ← '\0';
++    return 1;
++#else
++    return getline(line, capacity, file) != -1;
++#endif
++}
++
+ static void parse_ikefile(build_session *build, const char *path)
+ {
+     FILE *file ← fopen(path, "r");
+@@ -223,12 +257,10 @@
+ 
+     char *line ← NULL;
+     size_t line_capacity ← 0;
+-    ssize_t length;
+     size_t line_number ← 0;
+     dependency_rule *current ← NULL;
+ 
+-    while ((length ← getline(&line, &line_capacity, file)) != -1) {
+-        (void)length;
++    while (read_source_line(&line, &line_capacity, file)) {
+         line_number++;
+         interpreted_source_line interpreted ← interpret_source_line(line);
+         switch (interpreted.kind) {
+@@ -287,17 +319,22 @@
+                          const char *ikefile_identity,
+                          const char *selected_target)
+ {
+-    build->receipt ← fopen(path, "w");
++    build->receipt ← fopen(path, "wb");
+     if (build->receipt == NULL) {
+         fprintf(stderr, "ike: cannot open receipt %s: %s\n",
+                 path, strerror(errno));
+         return 1;
+     }
+ 
++#ifdef _WIN32
++    const char *runner_mode ← "windows-system";
++    const char *runner_identity ← "Windows-system()";
++#else
+     const char *runner_mode ←
+         build->recipe_runner == NULL ? "posix-system" : "external-source-file";
+     const char *runner_identity ←
+         build->recipe_runner == NULL ? "POSIX-system()" : build->recipe_runner;
++#endif
+ 
+     if (fprintf(build->receipt, "schema\tike-build-v1\n") < 0 ||
+         receipt_text(build->receipt, "selected_target_hex",
+@@ -367,6 +404,7 @@
+     return result;
+ }
+ 
++#ifndef _WIN32
+ static int status_code(int status)
+ {
+     if (!WIFEXITED(status))
+@@ -454,12 +492,19 @@
+     free(source_path);
+     return status_code(status);
+ }
++#endif
+ 
+ static int run_recipe(const char *runner, const char *command)
+ {
+     printf("%s\n", command);
+     fflush(stdout);
+ 
++#ifdef _WIN32
++    /* The Windows CRT returns the command interpreter's exit code directly. */
++    (void)runner;
++    int status ← system(command);
++    return status == -1 ? 1 : status;
++#else
+     if (runner != NULL)
+         return run_recipe_with_runner(runner, command);
+ 
+@@ -467,6 +512,31 @@
+     if (status == -1)
+         return 1;
+     return status_code(status);
++#endif
++}
++
++#ifdef _WIN32
++typedef FILETIME file_stamp;
++
++static int read_stamp(const char *path, file_stamp *stamp)
++{
++    WIN32_FILE_ATTRIBUTE_DATA data;
++    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data))
++        return -1;
++    *stamp ← data.ftLastWriteTime;
++    return 0;
++}
++
++static int mtime_is_newer(const file_stamp *left, const file_stamp *right)
++{
++    return CompareFileTime(left, right) > 0;
++}
++#else
++typedef struct stat file_stamp;
++
++static int read_stamp(const char *path, file_stamp *stamp)
++{
++    return stat(path, stamp);
+ }
+ 
+ static int mtime_is_newer(const struct stat *left, const struct stat *right)
+@@ -475,6 +545,7 @@
+         return left->st_mtim.tv_sec > right->st_mtim.tv_sec;
+     return left->st_mtim.tv_nsec > right->st_mtim.tv_nsec;
+ }
++#endif
+ 
+ static int build_rule(build_session *build, dependency_rule *rule)
+ {
+@@ -486,8 +557,8 @@
+     }
+     rule->visit_state ← RULE_VISITING;
+ 
+-    struct stat target_stat;
+-    int target_exists ← stat(rule->target, &target_stat) == 0;
++    file_stamp target_stat;
++    int target_exists ← read_stamp(rule->target, &target_stat) == 0;
+     int needs_build ← !target_exists;
+ 
+     for (size_t dependency_index ← 0; dependency_index < rule->dependency_names.count; dependency_index++) {
+@@ -497,8 +568,8 @@
+         if (dep_rule != NULL && build_rule(build, dep_rule) != 0)
+             return 1;
+ 
+-        struct stat dep_stat;
+-        if (stat(dep, &dep_stat) != 0) {
++        file_stamp dep_stat;
++        if (read_stamp(dep, &dep_stat) != 0) {
+             if (dep_rule != NULL) {
+                 needs_build ← 1;
+                 continue;
+@@ -548,6 +619,10 @@
+     build.recipe_runner ← getenv("IKE_RECIPE_RUNNER");
+     if (build.recipe_runner != NULL && *build.recipe_runner == '\0')
+         build.recipe_runner ← NULL;
++#ifdef _WIN32
++    if (build.recipe_runner != NULL)
++        die("IKE_RECIPE_RUNNER is unsupported on Windows");
++#else
+     if (build.recipe_runner != NULL && build.recipe_runner[0] != '/')
+         die("IKE_RECIPE_RUNNER must be an absolute path");
+     if (build.recipe_runner != NULL && access(build.recipe_runner, X_OK) != 0) {
+@@ -555,6 +630,7 @@
+                 build.recipe_runner, strerror(errno));
+         return 1;
+     }
++#endif
+ 
+     parse_ikefile(&build, "Ikefile");
+ 

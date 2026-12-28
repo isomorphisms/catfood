@@ -1,0 +1,4 @@
+workflow	job	runs_on	reason
+.github/workflows/windows-components.yml	exercise	windows-2025	Run cross-built programs and compare actual Windows x64 outputs.
+.github/workflows/windows-components.yml	compiler	windows-2025	Verify Windows x64 support DLL and compile a fresh module using the Windows Chez runtime.
+.github/workflows/windows-components.yml	portable	windows-2025	Validate combined Windows binaries and offline checks after relocation.

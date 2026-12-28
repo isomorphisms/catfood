@@ -1,0 +1,186 @@
+name: ICK Win64 components and runtime checks
+on:
+  push:
+    branches: [build/windows-x64-optiplex]
+    paths: [windows/components.mjs, windows/compiler.mjs, windows/check.cmd, windows/check.cjs, windows/cases.json, windows/components.mk, windows/ike-win64.patch, .github/workflows/windows-components.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p _policy/.github/workflows _policy/windows
+          cp .github/workflows/windows-components.yml _policy/.github/workflows/
+          cp windows/component-runners.tsv _policy/windows/
+      - uses: isomorphisms/ai-ci/github@1231e751431a924376be8873466dd3685ee0f9a5
+        with:
+          root: _policy
+          exceptions: windows/component-runners.tsv
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/ai-ci
+          ref: 1231e751431a924376be8873466dd3685ee0f9a5
+          path: _aici
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: dilapidated-shed/micropython
+          ref: a129b2fba1a3348088c94d0462eef16d20874dea
+          path: _micropython
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ArtifexSoftware/mujs
+          ref: a968144dcf3516635e3cb02d1849ccb4401d3668
+          path: _mujs
+          persist-credentials: false
+      - name: Bootstrap prerequisites and MinGW SDK
+        run: make -f windows/Makefile dependencies
+      - name: Restore the exact Linux to Win64 compiler
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: _stage
+          key: cross-ick-ubuntu2404-amd64-mingw-v2-702ccba5bc45e20e48164c7423ef85e1b5457273
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: isomorphisms/ick
+          ref: 702ccba5bc45e20e48164c7423ef85e1b5457273
+          path: _ick
+          persist-credentials: false
+          submodules: true
+      - name: Install ICK for the Windows target
+        run: make -f windows/Makefile compiler
+      - name: Check ICK frontend identity, Icky C syntax and PE machine
+        id: compiler
+        run: make -f windows/Makefile qualify
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: always() && steps.compiler.outcome == 'success'
+        with:
+          run-id: 43745214326
+          github-token: ${{ github.token }}
+          name: idric-linux-x86_64-43745214326
+          path: _archive
+      - name: Build Idriç support DLL with ICK and prepare the Chez compiler
+        id: idric
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/components.mk idric
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.idric.outcome == 'success'
+        with:
+          name: idric-win64-input
+          path: _compiler/
+          if-no-files-found: error
+      - name: Compile individual programs and tests
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/components.mk components
+      - name: Build MuJS programs
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/Makefile mujs
+      - name: Build MicroPython Windows port
+        if: always() && steps.compiler.outcome == 'success'
+        run: make -f windows/Makefile micropython
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.compiler.outcome == 'success'
+        with:
+          name: win64-compiled
+          path: _out/
+          if-no-files-found: error
+  exercise:
+    needs: cross
+    if: always() && !cancelled()
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: win64-compiled
+          path: _out
+      - name: Run linked programs independently on Windows x64
+        run: node windows/components.mjs test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: win64-tested
+          path: _out/
+          if-no-files-found: error
+  compiler:
+    needs: cross
+    if: always() && !cancelled()
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: idric-win64-input
+          path: _compiler
+      - name: Exercise compiler with Chez and a real Node output
+        run: node windows/compiler.mjs test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: idric-win64
+          path: _compiler/
+          if-no-files-found: error
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tested-idric-programs
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/languages'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-ithon-environment
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/python'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-lua
+          run-id: 52398230049
+          github-token: ${{ github.token }}
+          path: 'Cat Food/lua'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-kleinian-groups
+          run-id: 52396061503
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/kleinian-groups'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-jq
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/jq'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: extra-miller
+          run-id: 52397104714
+          github-token: ${{ github.token }}
+          path: 'Cat Food/apps/miller'
+      - name: Check the relocated user package from a path containing spaces
+        shell: cmd
+        run: |
+          copy windows\check.cjs "Cat Food\"
+          copy windows\check.cmd "Cat Food\"
+          rmdir /s /q "Cat Food\python\packages\bin"
+          call "Cat Food\check.cmd"
