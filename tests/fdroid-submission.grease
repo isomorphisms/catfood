@@ -1,0 +1,162 @@
+# Offline only. Real Git objects and refs, disposable remotes, and a strict
+# stand-in for the GitLab and F-Droid APIs that never touches the network.
+set -eu
+shopt -u strict_errexit simple_test_builtin
+var runtime = ARGV[0]
+var temp = $(mktemp -d)
+trap --add EXIT { rm -rf -- "$temp" }
+var app = 'org.isomorphisms.wegert'
+var fork = "$temp/fork.git"
+var upstream = "$temp/upstream.git"
+var review = "$temp/review"
+var metadata = "$review/metadata/$app.yml"
+mkdir -p "$temp/bin" "$review/metadata" "$review/srclibs"
+setglobal ENV.GIT_CONFIG_NOSYSTEM = '1'
+setglobal ENV.GIT_CONFIG_GLOBAL = '/dev/null'
+setglobal ENV.GIT_AUTHOR_NAME = 'Cat Food test'
+setglobal ENV.GIT_AUTHOR_EMAIL = 'fixture@example.invalid'
+setglobal ENV.GIT_COMMITTER_NAME = ENV.GIT_AUTHOR_NAME
+setglobal ENV.GIT_COMMITTER_EMAIL = ENV.GIT_AUTHOR_EMAIL
+setglobal ENV.GIT_ALLOW_PROTOCOL = 'file'
+setglobal ENV.GITLAB_HOST = temp
+setglobal ENV.GITLAB_FORK = 'fork'
+setglobal ENV.GITLAB_UPSTREAM = 'upstream'
+setglobal ENV.GITLAB_TOKEN = 'fixture'
+setglobal ENV.FDROID_GITLAB_WORKDIR = "$temp/cache"
+setglobal ENV.REMOTE_FIXTURE = temp
+setglobal ENV.PATH = "$temp/bin:$[ENV.PATH]"
+
+git init -q -b master "$temp/base"
+git -C "$temp/base" commit -qm base --allow-empty
+git clone -q --bare "$temp/base" "$upstream"
+git clone -q --bare "$temp/base" "$fork"
+printf '#!%s\n' "$runtime" > "$temp/bin/curl"
+cat >> "$temp/bin/curl" <<'API'
+set -eu
+var root = ENV.REMOTE_FIXTURE
+var request = ARGV[-1]
+echo "$@" >> "$root/log"
+case $request in
+    */projects/fork)
+        if test -f "$root/private"; then
+            echo '{"id":1,"visibility":"private"}'
+        else
+            echo '{"id":1,"default_branch":"master","visibility":"public","forked_from_project":{"id":2}}'
+        fi ;;
+    */projects/upstream) echo '{"id":2}' ;;
+    */projects/2/merge_requests\?*)
+        if test -f "$root/paged"; then
+            case $request in
+                *page=1) jq -n '[range(100) | {source_project_id: 9}]' ;;
+                *page=2) jq -s . "$root/mr" ;;
+                *) exit 9 ;;
+            esac
+        else
+            echo '[]'
+        fi ;;
+    */projects/1/merge_requests)
+        sha=$(git -C "$root/fork.git" rev-parse refs/heads/submit/org.isomorphisms.wegert)
+        jq -n --arg sha "$sha" '{iid:42,sha:$sha,source_project_id:1,target_project_id:2,
+            source_branch:"submit/org.isomorphisms.wegert",target_branch:"master",state:"merged",web_url:"fixture"}' > "$root/mr"
+        cat "$root/mr" ;;
+    */projects/2/merge_requests/42) cat "$root/mr" ;;
+    */projects/2/merge_requests/42/diffs*) echo '[{"new_path":"metadata/org.isomorphisms.wegert.yml"}]' ;;
+    */projects/2/merge_requests/42/notes*) echo '[]' ;;
+    */api/v1/packages/*)
+        printf '{"packageName":"org.isomorphisms.wegert","packages":[{"versionName":"0.2.0","versionCode":101}]}' > "$3"
+        printf '200' ;;
+    */packages/*/) printf '200' ;;
+    *) echo "unexpected API request: $request" >&2; exit 9 ;;
+esac
+API
+chmod 0700 "$temp/bin/curl"
+cat > "$metadata" <<'RECIPE'
+Builds:
+  - versionName: 0.2.0
+    versionCode: 101
+    commit: v0.2.0
+    srclibs:
+      - ICK@fbe86e23d55cfec2000c08e61deea2a407fd7175
+      - AICI@f6d825d15cd3c0c34ae1b43240a463ff5d343090
+RECIPE
+echo 'Repo: AICI' > "$review/srclibs/AICI.yml"
+echo 'Repo: never-submit' > "$review/srclibs/unrelated.yml"
+
+reject() {
+    if "$@" > "$temp/out" 2>&1; then
+        echo "unexpected success: $@" >&2
+        exit 1
+    fi
+    grep -F "$expected" "$temp/out" >/dev/null || { cat "$temp/out" >&2; exit 1; }
+}
+
+expected='expected a nonempty regular file'
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+ln -s AICI.yml "$review/srclibs/ICK.yml"
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+rm "$review/srclibs/ICK.yml"
+echo 'Repo: ICK' > "$review/srclibs/ICK.yml"
+expected='invalid metadata'
+sed 's/ICK@/..\/escape@/' "$metadata" > "$review/bad.yml"
+reject "$runtime" fdroid-deploy.ysh "$review/bad.yml"
+printf 'Builds: [{srclibs: [ICK@one], srclibs: [AICI@two]}]\n' > "$review/bad.yml"
+reject "$runtime" fdroid-deploy.ysh "$review/bad.yml"
+touch "$temp/private"
+expected='Expected a public fork'
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+rm "$temp/private"
+expected='invalid app ID'
+reject "$runtime" fdroid-deploy.ysh "$metadata" --app-id ../escape
+"$runtime" fdroid-deploy.ysh "$metadata" --preview
+test "$(git -C "$fork" branch --list --format='%(refname:short)')" = master
+test ! -f "$temp/mr"
+"$runtime" fdroid-deploy.ysh "$metadata"
+var ref = "refs/heads/submit/$app"
+var original = $(git -C "$fork" rev-parse "$ref")
+var paths = $(git -C "$fork" ls-tree -r --name-only "$original")
+printf '%s\n' "metadata/$app.yml" srclibs/AICI.yml srclibs/ICK.yml > "$temp/expected"
+printf '%s\n' "$paths" | cmp "$temp/expected" -
+while read -r path; do
+    git -C "$fork" show "$original:$path" | cmp "$review/$path" -
+done < "$temp/expected"
+
+touch "$temp/paged"
+"$runtime" fdroid-deploy.ysh "$metadata"
+test "$(git -C "$fork" rev-parse "$ref")" = "$original"
+"$runtime" fdroid-check-deployed.ysh "$app" --version 101 --mr 42
+"$runtime" fdroid-check-deployed.ysh "$app" --version 0.2.0
+expected='does not match'
+reject "$runtime" fdroid-check-deployed.ysh org.example.different --mr 42
+reject "$runtime" fdroid-check-deployed.ysh "$app" --branch other --mr 42
+
+# Extra fork changes must never disappear, even when the app files match.
+git clone -q -b "submit/$app" "$fork" "$temp/maintainer"
+echo preserve > "$temp/maintainer/unrelated"
+git -C "$temp/maintainer" add unrelated
+git -C "$temp/maintainer" commit -qm unrelated
+git -C "$temp/maintainer" push -q origin HEAD:refs/heads/with-extra
+rm "$temp/paged"
+var extra = $(git -C "$fork" rev-parse refs/heads/with-extra)
+expected='has different changes'
+reject "$runtime" fdroid-deploy.ysh "$metadata" --branch with-extra
+test "$(git -C "$fork" rev-parse refs/heads/with-extra)" = "$extra"
+
+echo 'changed definition' >> "$review/srclibs/AICI.yml"
+expected='has different changes'
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+test "$(git -C "$fork" rev-parse "$ref")" = "$original"
+# A definition already in fdroiddata is not an invitation to replace it.
+mkdir "$temp/base/srclibs"
+echo 'Repo: AICI' > "$temp/base/srclibs/AICI.yml"
+git -C "$temp/base" add srclibs
+git -C "$temp/base" commit -qm shared
+git -C "$temp/base" push -q "$upstream" master
+expected='differs from upstream'
+reject "$runtime" fdroid-deploy.ysh "$metadata" --branch fresh
+rm "$review/srclibs/AICI.yml"
+"$runtime" fdroid-deploy.ysh "$metadata" --branch fresh --preview > "$temp/plan"
+grep -F srclibs/ICK.yml "$temp/plan" >/dev/null
+if grep -F srclibs/AICI.yml "$temp/plan"; then exit 1; fi
+test "$(grep -c 'request POST' "$temp/log")" = 1
+if grep -E 'request PUT|visibility=public' "$temp/log"; then exit 1; fi
+echo 'PASS: complete F-Droid tree, visibility guard, branch preservation, exact and paged MR lookup'
