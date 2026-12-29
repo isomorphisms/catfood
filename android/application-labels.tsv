@@ -3,3 +3,4 @@ isomorphismes/wegert	org.isomorphisms.wegert	zero & infinity
 isomorphisms/fastchat	org.isomorphisms.fastchat.diskstreaming.arena	FastChat live disk
 isomorphisms/billiard	org.isomorphisms.billiard	Billiard
 isomorphisms/rough.framebuffer	org.isomorphisms.roughframebuffer	Rough Mathematical Art
+isomorphisms/android-NDK	org.isomorphisms.androidndk.avcprobe	H.264 playback
