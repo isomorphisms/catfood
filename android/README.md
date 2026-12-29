@@ -21,6 +21,33 @@ self, two-node, and longer cycles before installation begins.
 
 `runtime`, `host`, `reference`, and `review` are distinct inventory roles. `review` means the role is not settled yet; it is explicit debt and blocks readiness. Runtime entries must be `package:<id>`, `packages:<id>,<id>`, or `gap:<reason>` independently for the ARMv7 `phone` and AArch64 `tablet` package lanes. The physical `c67` target consumes the AArch64 lane without being relabeled as a tablet. Host/reference entries are `n/a`; this is classification, not evidence that an intended application was successfully delivered.
 
+## Upgrading an installed package
+
+For an upgrade, supply the replacement approval as usual. When the approved
+package changes, also set `CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS` to the
+previously approved projection and `CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256`
+to its independently supplied digest. Keep these with the release. Never
+derive the approved digest from the installed receipt. A fresh installation
+or retry of the current version needs only its own approval.
+
+The installer checks the old archive, installed files, launchers, dependencies
+and observed device against the previous approval before switching commands.
+It accepts the current installer and the reviewed v4 procedures from
+[November](https://github.com/isomorphisms/catfood/commit/c631b81d867a44342f8aeac5a4ac61a00c9510b6)
+and [December](https://github.com/isomorphisms/catfood/commit/7a3b022bd53147fb53ccbfa17e73340dd9b2a592)
+for this inspection. Only the current procedure and approval can authorize
+the replacement. Keep the package name, source repository, mode, command
+names and launcher order stable. Renaming or retiring a command requires a
+separate migration. If a final check fails before the new receipt is committed,
+the installer restores that package’s previous launchers. Each package commits
+separately. This does not recover from power loss.
+
+The [delivery test](../tests/android-delivery.sh) runs the old command, changes
+the package revision and bytes, runs the replacement and retries it. It also
+checks damaged content, incorrect policy digests and a late change to the
+observed device. The archive workflow repeats these tests with each pinned
+earlier installer on three simulated device profiles.
+
 ## Termux packages
 
 `termux_packages` is an explicit comma-separated list of commodity dependencies that Cat Food is allowed to obtain with `pkg install -y` on the Android device. `-` means none. This is intended for ordinary Termux runtime facilities such as `curl`, `libiconv`, `coreutils`, or `tar`; it is not a source-build escape hatch.

@@ -188,6 +188,118 @@ grep -F 'independently approved Android obligations are unavailable; no package 
 test ! -e "$no_approval_workspace"
 test ! -s "$pkg_log"
 
+
+previous_root=$root
+if [ "$#" != 0 ]; then
+    [ "$#" = 2 ] && [ "$1" = --upgrade-from ] && [ -f "$2/android/install.sh" ] || exit 2
+    previous_root=$2
+fi
+
+# Exercise two independently approved releases in the same installation.
+# Neither a clean install nor a legacy link without a v4 receipt covers this.
+test_package_upgrade() (
+    export CATFOOD_TARGET="$1" CATFOOD_DEVICE_ID="synthetic-$1"
+    export CATFOOD_ROOT="$tmp/upgrade $1" CATFOOD_CACHE="$tmp/cache-$1"
+    export CATFOOD_TOOLS="$fixture_tools" CATFOOD_ANDROID_DELIVERY="$tmp/delivery-$1.tsv"
+    export CATFOOD_ANDROID_PACKAGES="$tmp/packages-$1.tsv"
+    export CATFOOD_TEST_RELEASE="$tmp/release-$1" CATFOOD_PKG_LOG="$tmp/pkg-$1"
+    export PATH="$fake_bin:$PATH"
+    case $1 in
+        phone) lane=armeabi-v7a; columns='package:sample\tgap:fixture' ;;
+        c67|tablet) lane=arm64-v8a; columns='gap:fixture\tpackage:sample' ;;
+    esac
+    sed "s/package:app-phone	gap:not-published/$columns/" "$fixture_delivery" > "$CATFOOD_ANDROID_DELIVERY"
+    mkdir -p "$CATFOOD_TEST_RELEASE/input/bin" "$CATFOOD_ROOT/bin"
+    printf 'preserve me\n' > "$CATFOOD_ROOT/bin/mine"
+    receipt=$CATFOOD_ROOT/receipts/$1-sample.tsv
+    sample=$CATFOOD_ROOT/bin/sample
+    first=3333333333333333333333333333333333333333
+    second=4444444444444444444444444444444444444444
+    release_fixture() {
+        printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$1" > "$CATFOOD_TEST_RELEASE/input/bin/sample"
+        printf 'resource-%s\n' "$1" > "$CATFOOD_TEST_RELEASE/input/data"
+        tar -C "$CATFOOD_TEST_RELEASE/input" -czf "$CATFOOD_TEST_RELEASE/app-phone.tar.gz" .
+        checksum=$(sha256sum "$CATFOOD_TEST_RELEASE/app-phone.tar.gz" | awk '{print $1}')
+        printf 'sample\t%s\t%s\tarchive\tisomorphisms/app\t%s\t%s\thttps://example.invalid/app-phone.tar.gz\t%s\tsample\tbin/sample\t-\t-\t-\tcurl,tar\tcatfood-runtime\t-\t-\n' \
+            "$lane" "$lane" "$source_ref" "$2" "$checksum" > "$CATFOOD_ANDROID_PACKAGES"
+        export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$tmp/$CATFOOD_TARGET-$1.tsv"
+        sh "$root/android/obligations.sh" build "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS"
+        CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS" | awk '{print $1}')
+        export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256
+    }
+    candidate_root=$root
+    root=$previous_root
+    release_fixture original "$first"
+    sh "$root/android/install.sh" > "$tmp/first.out"
+    root=$candidate_root
+    test "$("$sample")" = original
+    original_receipt=$(sha256sum "$receipt" | awk '{print $1}')
+    cp "$receipt" "$tmp/previous-receipt"
+    export CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS"
+    export CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256"
+    release_fixture replacement "$second"
+    if sh "$root/android/check.sh" authorize "$receipt" "$1" "$CATFOOD_DEVICE_ID" installation > "$tmp/stale.out" 2>&1; then
+        printf '%s\n' 'previous installation was accepted as current' >&2; exit 1
+    fi
+    : > "$CATFOOD_PKG_LOG"
+    old_data=$CATFOOD_ROOT/packages/sample/$first/data
+    printf 'altered\n' > "$old_data"
+    if sh "$root/android/install.sh" > "$tmp/altered.out" 2>&1; then
+        printf '%s\n' 'damaged package was replaced during upgrade' >&2; exit 1
+    fi
+    grep -F 'installed payload differs from pinned package bytes' "$tmp/altered.out" >/dev/null
+    grep -Fx altered "$old_data" >/dev/null
+    printf 'resource-original\n' > "$old_data"
+    if CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256" \
+        sh "$root/android/install.sh" > "$tmp/wrong-previous.out" 2>&1; then
+        printf '%s\n' 'incorrect predecessor policy was accepted' >&2; exit 1
+    fi
+    if CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256" \
+        sh "$root/android/install.sh" > "$tmp/wrong-next.out" 2>&1; then
+        printf '%s\n' 'incorrect replacement policy was accepted' >&2; exit 1
+    fi
+    test ! -s "$CATFOOD_PKG_LOG"
+    test ! -e "$CATFOOD_ROOT/downloads/sample-$checksum"
+    cmp "$tmp/previous-receipt" "$receipt"
+    test "$("$sample")" = original
+    # Force a late device observation failure after the new command appears.
+    # A rejected replacement must not strand the old receipt behind a new link.
+    if [ "$1" = phone ]; then
+        cat > "$tmp/changed-properties" <<'EOF_CHANGED'
+#!/bin/sh
+if [ "$1" = ro.build.fingerprint ] &&
+   [ "$(readlink "$CATFOOD_ROOT/bin/sample")" = "$CATFOOD_ROOT/packages/sample/$NEXT_REF/bin/sample" ]; then
+    printf 'changed-after-switch\n'
+else
+    exec "$ORIGINAL_GETPROP" "$1"
+fi
+EOF_CHANGED
+        chmod +x "$tmp/changed-properties"
+        if ORIGINAL_GETPROP="$CATFOOD_GETPROP" NEXT_REF="$second" CATFOOD_GETPROP="$tmp/changed-properties" \
+            sh "$root/android/install.sh" > "$tmp/changed-device.out" 2>&1; then
+            printf '%s\n' 'changed device accepted during replacement' >&2; exit 1
+        fi
+        grep -F 'device changed during installation' "$tmp/changed-device.out" >/dev/null
+        cmp "$tmp/previous-receipt" "$receipt"
+        test "$("$sample")" = original
+    fi
+    sh "$root/android/install.sh" > "$tmp/replacement.out"
+    test "$("$sample")" = replacement
+    test "$(cat "$CATFOOD_ROOT/bin/mine")" = 'preserve me'
+    test "$(cat "$old_data")" = resource-original
+    cmp "$tmp/previous-receipt" "$CATFOOD_ROOT/receipts/history/$1-sample-$original_receipt.tsv"
+    grep -Fqx "package_ref	$second" "$receipt"
+    sh "$root/android/check.sh" authorize "$receipt" "$1" "$CATFOOD_DEVICE_ID" installation >/dev/null
+    cp "$receipt" "$tmp/replacement-receipt"
+    unset CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256
+    sh "$root/android/install.sh" > "$tmp/retry.out"
+    grep -q "^sample[[:space:]]*current $second$" "$tmp/retry.out"
+    cmp "$tmp/replacement-receipt" "$receipt"
+    printf 'Verified successive package releases on synthetic %s\n' "$1"
+)
+for upgrade_target in phone c67 tablet; do test_package_upgrade "$upgrade_target"; done
+if [ "$previous_root" != "$root" ]; then exit 0; fi
+
 # One inventory entry may expose several independently packaged commands.
 suite_delivery=$tmp/suite-delivery.tsv
 suite_packages=$tmp/suite-packages.tsv

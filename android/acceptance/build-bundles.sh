@@ -48,7 +48,7 @@ IKE_TABLET_URL=https://github.com/dilapidated-shed/ike/releases/download/ike-and
 IKE_TABLET_SHA=19f01bdecd21af915c6a0e2bba203a9932e3e2155b910d04e1056ebe3028f04d
 
 CLOUD_STORAGE_REF=4be1d5a3d603154262f247581dcd76f6a4b317cd
-CLOUD_STORAGE_URL=https://raw.githubusercontent.com/isomorphisms/cloud-storage-api/4be1d5a3d603154262f247581dcd76f6a4b317cd/commands/google-drive-unzip.ysh
+CLOUD_STORAGE_URL=https://raw.githubusercontent.com/dilapidated-shed/cloud-storage-api/4be1d5a3d603154262f247581dcd76f6a4b317cd/commands/google-drive-unzip.ysh
 CLOUD_STORAGE_SHA=d8f0eee6efbee1125cc227d01448f239c4895a72d254d1a786510aae69a5f97a
 
 POWERVR_REF=7a2c75f1564dfe82fddee4e975367faf5a3720e4
@@ -71,6 +71,8 @@ stage_common() {
     cp "$root/android/acceptance/ib-mapped-index.ysh" "$stage/payload/ib-mapped-index.ysh"
     cp "$root/android/install.sh" "$stage/payload/catfood/android/install.sh"
     cp "$root/android/check.sh" "$stage/payload/catfood/android/check.sh"
+    cp "$root/android/content.sh" "$root/android/obligations.sh" "$root/android/application-labels.tsv" \
+        "$stage/payload/catfood/android/"
     cp "$root/android/target.sh" "$stage/payload/catfood/android/target.sh"
     cp "$root/android/application-targets.tsv" "$root/android/conversation-targets.tsv" "$stage/payload/catfood/android/"
     cp "$root/android/package-restrictions.tsv" "$stage/payload/catfood/android/"
