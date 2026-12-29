@@ -35,8 +35,8 @@ The entrypoint selects a device profile or workbench role:
 `./catfood render list` shows which inventory entries have a static browser
 route. `./catfood render TOOL COMMIT ABSOLUTE_DESTINATION` stages a new
 directory from a verified checkout and prints SHA-256 digests. Serve the
-directory at any prefix. See [browser routes](render/README.md) for Wegert, L
-and Cayley.
+directory at any prefix. See [browser routes](render/README.md) for Wegert,
+L, Cayley, Holomorphic and Indra’s Pearls.
 
 ## Android delivery
 

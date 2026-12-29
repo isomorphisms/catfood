@@ -30,3 +30,18 @@ under a nested prefix, before deploying.
 | wegert | Interactive zeros and poles, WebGPU with WebGL 2 fallback |
 | L | Modular-form prototype on Canvas 2D, separate from the Android Dirichlet application |
 | Cayley | Pattern editor with the two bundled SVG examples, separate from the full Group Explorer |
+| analytic-continuation | [Holomorphic](https://github.com/isomorphismes/holomorphic/tree/e494bbf0d282fa5ace467b276e8e843d2fc144a2) with movable zeros, poles and 24 orbiting poles |
+| indras-pearls | [Indra’s Pearls](https://github.com/isomorphismes/indras-pearls/tree/e23ec43ccb5c0e49ce2974913271b067d9a0a815) with Maskit, feedback and trace controls |
+
+Holomorphic and Indra’s Pearls each keep the entire browser app in one
+`index.html` on `gh-pages`. The links above identify tested snapshots.
+Keep your normal workbench checkout and register a separate checkout of
+the desired snapshot with `catfood register TOOL other ABSOLUTE_PATH`.
+Pass that checkout’s full commit to `catfood render`. The two projects’
+regular development branches lack the standalone file.
+
+To check a relocated copy, open it with `?renderer=webgpu` and again with
+`?renderer=webgl2`. Check the displayed renderer and disconnect the network
+after loading. Pause Holomorphic, add a pole and undo it. In Indra’s Pearls,
+change the real part of μ from 0.99 to 1.00 and press Reset. In both cases
+the formula and portrait should change and return to their original state.

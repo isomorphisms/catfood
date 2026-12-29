@@ -70,4 +70,25 @@ done
 printf 'src/app.js\tjs/app.js\n' > "$route"
 reject fixture "$revision" "$scratch/bad"
 [ ! -e escape ]
+
+# Standalone snapshots live in a separate checkout of the same repository.
+# Keep the workbench at its own commit, with no index.html.
+site="$scratch/browser snapshot"
+git -C "$source" worktree add -q -b gh-pages "$site" "$revision"
+printf '<title>Snapshot</title>\n' > "$site/index.html"
+git -C "$site" add index.html
+git -C "$site" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm site
+snapshot=$(git -C "$site" rev-parse HEAD)
+printf 'dirty\n' > "$site/index.html"
+"$controller" register fixture workbench "$source" > /dev/null
+"$controller" register fixture other "$site" > /dev/null
+for name in analytic-continuation indras-pearls; do
+    cp "$root/render/$name.tsv" "$route"
+    reject fixture "$revision" "$scratch/bad"
+    "$controller" render fixture "$snapshot" "$scratch/nested/$name" > receipt
+    [ "$(find "nested/$name" -type f | wc -l)" -eq 1 ]
+    git -C "$site" show "$snapshot:index.html" | cmp - "nested/$name/index.html"
+    digest=$(sha256sum < "nested/$name/index.html")
+    printf 'fixture\t%s\tindex.html\t%s\n' "$snapshot" "${digest%% *}" | cmp - receipt
+done
 printf 'Static rendering checks passed\n'
