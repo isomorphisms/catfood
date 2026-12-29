@@ -13,6 +13,7 @@ on:
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - tests/command-ownership.grease
       - tests/grease-linux-d.grease
       - catfood
       - workspace/github-maintenance.sh
@@ -41,6 +42,7 @@ on:
       - ci/repositories.sh
       - repository-aliases.tsv
       - tests/repository-identities.sh
+      - tests/command-ownership.grease
       - tests/grease-linux-d.grease
       - catfood
       - workspace/github-maintenance.sh

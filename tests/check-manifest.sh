@@ -56,6 +56,13 @@ expect_failure duplicate-repository \
     'two https://github.com/example/one.git main none'
 
 az_repository=https://github.com/Ashtray-Archer/az.git
+expect_failure transferred-duplicate "az $az_repository az none" \
+    'old-az https://github.com/isomorphisms/az.git main none'
+expect_failure case-duplicate "az $az_repository az none" \
+    'old-az https://github.com/ashtray-archer/az.git az none'
+expect_failure different-names-same-source \
+    'backup https://github.com/Isomorphisms/idric-cli.git main none' \
+    'idric-cli https://github.com/dilapidated-shed/idric-cli.git cli none'
 az_manifest=$temporary/az.tsv
 printf 'az %s az none\n' "$az_repository" > "$az_manifest"
 expect_failure az-wrong-origin 'az https://github.com/isomorphisms/az.git az none'

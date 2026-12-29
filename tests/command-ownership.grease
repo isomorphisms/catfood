@@ -1,0 +1,103 @@
+#!/usr/bin/env grease
+# Run from the Cat Food checkout. Exercise both sides of the bootstrap boundary.
+set -eu
+var grease = $1
+test -x "$grease"
+var root = "$(pwd)"
+var temp = "$(mktemp -d)"
+trap --add EXIT { rm -rf -- "$temp" }
+var work = "$temp/private workbench"
+var bin = "$work/bin"
+var runner = ''
+var target = "$temp/unrelated"
+var manifest = "$temp/tools.tsv"
+mkdir -p "$work/az/bin" "$work/.build/grease/bin"
+ln -s "$grease" "$work/.build/grease/bin/grease"
+touch "$work/az/bin/az" "$work/az/bin/abe" "$work/az/bin/aa" "$manifest"
+
+proc refresh {
+    "$runner" "$root/update-tools.ysh" "$work" 1 "$manifest" 1 "$work/.build" d
+}
+proc conflict (name) {
+    try { refresh > "$temp/out" 2> "$temp/err" }
+    var status = _error.code
+    test "$status" -eq 1
+    grep -Fq "refusing to replace unmanaged command $bin/$name" "$temp/err"
+    # No earlier link in the proposed batch may have been published.
+    test ! -e "$bin/grease"
+    test ! -L "$bin/grease"
+    test -z "$(find "$bin" -name '.commands.*' -print)"
+}
+
+for engine in sh "$grease" {
+    setvar runner = engine
+    rm -rf -- "$bin"
+    refresh
+    cp -a "$bin" "$temp/expected"
+    refresh
+    diff -qr --no-dereference "$temp/expected" "$bin"
+    for name in az abe aa gopeed {
+        rm -rf -- "$bin"
+        mkdir "$bin"
+        cp "$temp/expected/$name" "$target"
+        printf '# private edit\n' >> "$target"
+        chmod 0640 "$target"
+        cp "$target" "$temp/before"
+        ln -s "$target" "$bin/$name"
+        conflict "$name"
+        test "$(readlink "$bin/$name")" = "$target"
+        cmp "$temp/before" "$target"
+        test "$(stat -c '%a' "$target")" = 640
+        rm "$bin/$name"
+        ln "$target" "$bin/$name"
+        conflict "$name"
+        cmp "$temp/before" "$target"
+        test "$target" -ef "$bin/$name"
+        test "$(stat -c '%a' "$target")" = 640
+    }
+    for name in az abe aa gopeed gdl go_down_load {
+        rm -rf -- "$bin"
+        mkdir "$bin"
+        ln -s "$temp/missing" "$bin/$name"
+        conflict "$name"
+        test "$(readlink "$bin/$name")" = "$temp/missing"
+    }
+    # Modes can be repaired on a known wrapper without touching a sibling inode.
+    rm -rf -- "$bin"
+    mkdir "$bin"
+    cp "$temp/expected/az" "$target"
+    chmod 0640 "$target"
+    ln "$target" "$bin/az"
+    refresh
+    test -x "$bin/az"
+    test "$(stat -c '%a' "$target")" = 640
+    cmp "$bin/az" "$target"
+    mkdir -p "$work/idric-cli/build/exec/nhtsa-vin"
+    refresh
+    test ! -L "$bin/nhtsa-vin"
+    rmdir "$work/idric-cli/build/exec/nhtsa-vin"
+    cp "$grease" "$work/idric-cli/build/exec/nhtsa-vin"
+    rm "$bin/grease"
+    ln -s "$target" "$bin/nhtsa-vin"
+    conflict nhtsa-vin
+    rm "$bin/nhtsa-vin"
+    refresh
+    test "$bin/nhtsa-vin" -ef "$work/idric-cli/build/exec/nhtsa-vin"
+    rm "$work/idric-cli/build/exec/nhtsa-vin"
+    try { refresh > "$temp/out" 2> "$temp/err" }
+    test "$[_error.code]" -eq 1
+    grep -Fq 'missing executable for nhtsa-vin' "$temp/err"
+    rm -rf -- "$bin" "$temp/expected"
+
+    # Reject the origin without contacting the network or publishing wrappers.
+    git init -q "$work/az"
+    git -C "$work/az" remote add origin https://github.com/example/other.git
+    printf 'az https://github.com/Ashtray-Archer/az.git az none\n' > "$manifest"
+    try { "$runner" update-tools.ysh "$work" 1 "$manifest" 0 > "$temp/out" 2> "$temp/err" }
+    test "$[_error.code]" -eq 1
+    grep -Fq 'origin is https://github.com/example/other.git' "$temp/err"
+    test ! -e "$bin"
+    rm -rf -- "$work/az/.git"
+    printf '' > "$manifest"
+    printf 'PASS command ownership, links, hard links and rejected origin via %s\n' "$runner"
+}

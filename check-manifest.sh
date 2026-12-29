@@ -21,6 +21,11 @@ awk '
     }
 
     /^[[:space:]]*($|#)/ { next }
+    FILENAME == ARGV[1] {
+        # Verified transfers bind either spelling to one repository ID.
+        identity[tolower($1)] = identity[tolower($2)] = $3
+        next
+    }
 
     NF != 4 {
         printf "%s:%d: expected four fields, found %d\n", FILENAME, NR, NF > "/dev/stderr"
@@ -53,13 +58,18 @@ awk '
         failed = 1
     }
 
-    seen_repository[$2]++ {
+    {
+        key = tolower($2)
+        sub(/[.]git$/, "", key)
+        if (key in identity) key = identity[key]
+    }
+    seen_repository[key]++ {
         printf "%s:%d: duplicate repository: %s\n", FILENAME, NR, $2 > "/dev/stderr"
         failed = 1
     }
 
     END { exit failed }
-' "$manifest"
+' "$catfood_repository_aliases" "$manifest"
 
 # The workbench follows this branch. Its separately reviewed head records the
 # observed producer material, including known-bad revisions.

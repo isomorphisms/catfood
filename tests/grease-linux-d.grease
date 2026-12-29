@@ -48,6 +48,7 @@ test "$("$work/bin/grease" -c 'false ∨ echo canonical-grease')" = canonical-gr
 # Drive the normal consumers through the installed command. Preserve the
 # original reference tests in CI and reuse the same pinned dependencies.
 env CATFOOD_TEST_STAGE_ONE="$work/bin/grease" sh tests/repository-identities.sh
+"$work/bin/grease" tests/command-ownership.grease "$work/bin/grease"
 if (len(ARGV) > 0) {
     assert [len(ARGV) === 1 and ARGV[0] === '--ci']
     var installed = "$work/bin/grease"

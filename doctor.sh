@@ -64,6 +64,19 @@ for stable_name in lua luac R Rscript grease edric idris2 fieldmouse icu ib-smok
     check_stable "$stable_name"
 done
 
+# Our shopping wrappers derive the checkout from the invocation path. Even
+# a symlink in a different prefix can change their effective workspace.
+for product in az abe aa; do
+    if [ -x "$workspace/bin/$product" ]; then
+        selected=$(command -v "$product" || true)
+        if [ "$selected" != "$workspace/bin/$product" ]; then
+            printf '%-22s PATH selects %s instead of %s\n' \
+                "$product" "$selected" "$workspace/bin/$product" >&2
+            failures=1
+        fi
+    fi
+done
+
 if [ -x "$workspace/bin/osh" ] && ! "$workspace/bin/osh" -c 'echo' >/dev/null 2>&1; then
     printf '%-22s stable command not runnable\n' osh >&2
     failures=1

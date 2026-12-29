@@ -60,6 +60,12 @@ expect_failure() {
 
 doctor || { cat "$work/doctor.log" >&2; exit 1; }
 grep -F 'cat food workbench is ready' "$work/doctor.log" >/dev/null
+mkdir -p "$CATFOOD_PREFIX/bin"
+for name in az abe; do
+    cp "$work/present" "$CATFOOD_PREFIX/bin/$name"
+    expect_failure "shadowed $name" "PATH selects $CATFOOD_PREFIX/bin/$name"
+    rm "$CATFOOD_PREFIX/bin/$name"
+done
 for name in lua grease fieldmouse nhtsa-vin; do
     printf '7\n' > "$bin/$name.status"
     expect_failure "$name with correct output and exit 7" 'command exited 7'

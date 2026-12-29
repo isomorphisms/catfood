@@ -173,7 +173,31 @@ runtime approval, follower results and device qualification remain separate.
 
 ### Workbench tools
 
-The `idric-cli` checkout also supplies `amazon-jobs` when its Idriç host executable has been compiled and passed `--self-test`. Cat Food links that executable to `$CATFOOD_ROOT/bin/amazon-jobs` without installing Python or inventing an Android package. `catfood-doctor` reports `NOT_BUILT` rather than pretending the command exists. Set `CATFOOD_BUILD_AMAZON_JOBS=1` to opt in to compilation against the checked-out Idriç/contrib toolchain; compilation or its self-test then fails closed. Set `CATFOOD_REQUIRE_AMAZON_JOBS=1` to make a missing host command a hard doctor failure. Live Amazon.jobs access and exact-head Flexible Pipes/ai-ci acceptance remain separate from registration.
+The `amazon-jobs` host command requires an `idric-cli` revision containing
+the client. Check for the application before opting into its build with
+`CATFOOD_BUILD_AMAZON_JOBS=1`. The ordinary `cli` checkout can lack this
+source. Doctor reports `NOT_BUILT` for an absent program.
+`CATFOOD_REQUIRE_AMAZON_JOBS=1` makes its absence a failure. Live access and
+Flexible Pipes acceptance require separate evidence.
+
+### Host command ownership
+
+Use the [Ashtray-Archer checkout](https://github.com/Ashtray-Archer/az)
+for `az`, `abe` and `aa`. Keep the old `idric-cli/bin` copies off PATH.
+Never install standalone packages into the workbench wrapper directory.
+Doctor reports a conflicting prefix that would take priority over the wrappers.
+Compare the paths and preserve local edits before choosing which copy to retire.
+
+On Linux, `update-tools.ysh` stages changes under the workbench bin directory.
+It checks existing link destinations and generated wrapper bytes before
+publishing any names. A rejected feed or a detected conflict leaves the
+command set alone. Each successful rename replaces one name. Quiesce concurrent
+writers and retry after an interrupted update. This does not roll back Git
+fetches or make the entire workbench one transaction.
+
+The offline [ownership regression](tests/command-ownership.grease) takes an
+absolute Grease D executable path and runs from this repository's root.
+It checks the stage-zero and Grease paths in private workbenches.
 
 
 Workbenches keep stable command names under `$CATFOOD_ROOT/bin`. Current host names include `lua`, `luac`, `R`, `Rscript`, `grease`, `edric`, `idris2`, `fieldmouse`, `icu`, `ib-smoke`, `ithon`, `osh`, `ysh`, `az`, `abe`, `gopeed`, `gdl`, `go_down_load`, `fdroid-deploy`, `fdroid-check-deployed`, `jq`, and `mlr` when their targets are present. `aa` is installed when the fed `az` checkout contains `bin/aa`. Management commands are `catfood-update`, `catfood-doctor`, and `catfood-import-config`.
