@@ -41,6 +41,12 @@ ai-ci https://github.com/isomorphisms/ai-ci.git ai-ci none
 computer-science https://github.com/walnut-burgundy/computer-science.git how-long+how-wide recursive
 utilities-android-phone-user https://github.com/Ashtray-Archer/utilities-android-phone-user.git utilities-android-phone-user none
 
+# Conversation experiments use catfood acquire with exact revisions only.
+# See set_repository_feed in ci/repositories.sh.
+gym https://github.com/fuego-ironworks/gym.git gym none
+pauly-shore https://github.com/isomorphisms/pauly-shore.git pauly-shore none
+flexible-pipes https://github.com/isomorphisms/flexible-pipes.git flexible-pipes none
+
 # Current applications, games, and mathematical experiments
 billiard https://github.com/isomorphisms/billiard.git billiard none
 flower https://github.com/isomorphismes/flower.git flower none
