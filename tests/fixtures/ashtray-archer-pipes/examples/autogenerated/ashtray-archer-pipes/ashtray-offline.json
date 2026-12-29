@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "name": "ashtray-offline",
+  "parameters": {
+    "az": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "abe": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "indeed": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "jobicy": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "requirements": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "statuses": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "large": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "vin": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "honda": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "amazon-jobs": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    },
+    "aa": {
+      "required": true,
+      "pattern": "/[^\\n]+"
+    }
+  },
+  "required_stages": [
+    "amazon-link",
+    "abe-link",
+    "indeed-url",
+    "indeed-audit",
+    "jobicy-status",
+    "jobicy-exact",
+    "vin-fixture",
+    "amazon-jobs",
+    "aa-help"
+  ],
+  "stages": [
+    {
+      "kind": "command",
+      "name": "amazon-link",
+      "argv": [
+        "{{az}}",
+        "link",
+        "B012345678"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "abe-link",
+      "argv": [
+        "{{abe}}",
+        "link",
+        "https://www.abebooks.com/servlet/BookDetailsPL?bi=22908240098"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "indeed-url",
+      "argv": [
+        "{{indeed}}",
+        "url",
+        "--what",
+        "480 V maintenance",
+        "--where",
+        "Whitmore Lake, MI"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "indeed-audit",
+      "argv": [
+        "{{indeed}}",
+        "audit-proofs",
+        "--input",
+        "{{requirements}}"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "jobicy-status",
+      "argv": [
+        "{{jobicy}}",
+        "fixture",
+        "{{statuses}}"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "jobicy-exact",
+      "argv": [
+        "{{jobicy}}",
+        "fixture",
+        "{{large}}",
+        "--format",
+        "jsonl"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "vin-fixture",
+      "argv": [
+        "{{vin}}",
+        "fixture",
+        "1HGCM82633A004352",
+        "{{honda}}",
+        "--tsv"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "amazon-jobs",
+      "argv": [
+        "{{amazon-jobs}}",
+        "--self-test"
+      ],
+      "cwd": "."
+    },
+    {
+      "kind": "command",
+      "name": "aa-help",
+      "argv": [
+        "{{aa}}",
+        "help"
+      ],
+      "cwd": "."
+    }
+  ]
+}

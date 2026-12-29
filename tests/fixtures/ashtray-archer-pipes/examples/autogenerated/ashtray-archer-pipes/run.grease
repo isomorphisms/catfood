@@ -1,0 +1,340 @@
+#!/usr/bin/env grease
+# Disposable Linux x86-64 test only. Input builds are diagnostic.
+if (int($#) !== 3) { echo 'requires SOURCE_ROOT INSTALL_PREFIX NEW_OUTPUT_DIRECTORY' >&2; exit 2 }
+var root = $1
+var prefix = $2
+var out = $3
+var parent = "$(dirname -- "$0")"
+var kit = "$(cd -- "$parent" && pwd)"
+var az_source = "$(readlink -f "$root/az")"
+var cf = "$root/catfood"
+var cli = "$root/idric-cli"
+var ai = "$root/ai-ci"
+var grease = "$root/runtime/bin/grease"
+var wb = "$out/workbench"
+var fp = "$out/runner"
+var verify = "$kit/build/exec/verify-jobs"
+var spec = "$kit/ashtray-offline.json"
+var runner = "$fp/scripts/run-pipeline-legacy.py"
+if (not root.startsWith('/') or not prefix.startsWith('/') or not out.startsWith('/')) { exit 2 }
+test "$(uname -sm)" = 'Linux x86_64'
+test -x "$verify"
+test -x "$grease"
+test -x "$prefix/bin/indeed"
+test -x "$prefix/bin/jobicy"
+test -x "$prefix/bin/nhtsa-vin"
+test -x "$root/amazonjobs/build/exec/amazon-jobs"
+test -z "$(printenv INDEED_ACCESS_TOKEN || true)"
+test -z "$(printenv GITHUB_RUN_ID || true)"
+var expected_grease = 'be22b42864c36b16c2c7f2dc8a2f48fa94e710b67aaf7483e8c39d59ede77420'
+test "$(sha256sum "$grease" | cut -d ' ' -f1)" = "$expected_grease"
+mkdir -- "$out"
+mkdir -p "$wb/.build" "$out/captures" "$out/state" "$out/cache" "$out/config" "$out/foreign"
+cd -- "$out/foreign"
+var results = "$out/checks.tsv"
+printf 'result\tcase\n' > "$results"
+proc mark (state, label) {
+  printf '%s\t%s\n' "$state" "$label" >> "$results"
+  printf '%s\t%s\n' "$state" "$label"
+}
+proc pass (label) { mark PASS "$label" }
+proc source (repo) {
+  var owner = "$(awk -v n="$repo" '$1==n {print $2}' "$kit/sources.tsv")"
+  var head = "$(awk -v n="$repo" '$1==n {print $3}' "$kit/sources.tsv")"
+  test -n "$owner"
+  test "$(git -C "$root/$repo" remote get-url origin)" = "https://github.com/$owner.git"
+  test "$(git -C "$root/$repo" rev-parse HEAD)" = "$head"
+  git -C "$root/$repo" diff --exit-code HEAD --quiet
+}
+source catfood
+source az
+source idric-cli
+source amazonjobs
+source flexible-pipes
+source kitchen
+source ai-ci
+pass pinned-clean-tracked-sources
+proc capture (label, code, ...arguments) {
+  try { @arguments > "$out/captures/$label.out" 2> "$out/captures/$label.err" }
+  var rc = _error.code
+  printf '%s\t%s\t%s\n' "$label" "$code" "$rc" >> "$out/exit.tsv"
+  if (rc !== int(code)) {
+    echo "$label expected $code got $rc" >&2
+    cat "$out/captures/$label.err" >&2
+    exit 1
+  }
+}
+proc empty (label) { test ! -s "$out/captures/$label.out" }
+proc catfood ( ...args) {
+  env CATFOOD_ROOT="$wb" CATFOOD_TARGET=container CATFOOD_CHECKOUTS="$out/locations.tsv" "$cf/catfood" @args
+}
+test "$(catfood --target)" = container
+ln -s "$root/runtime" "$wb/.build/grease"
+ln -s "$root/az" "$wb/az"
+ln -s "$cli" "$wb/idric-cli"
+catfood register az test "$root/az"
+catfood register idric-cli test "$cli"
+catfood where > "$out/where.tsv"
+grep -Fx "$(printf 'az\ttest\t%s' "$az_source")" "$out/where.tsv"
+grep -Fx "$(printf 'idric-cli\ttest\t%s' "$cli")" "$out/where.tsv"
+pass checkout-identity
+git clone -q --local --no-hardlinks "$root/az" "$out/alias"
+git -C "$out/alias" remote set-url origin https://github.com/isomorphisms/az.git
+catfood register az acceptance "$out/alias"
+catfood where az > "$out/alias-before.tsv"
+grep -F "$out/alias" "$out/alias-before.tsv"
+git -C "$out/alias" remote set-url origin https://github.com/dilapidated-shed/idric-cli.git
+catfood where az > "$out/alias-after.tsv"
+if grep -F "$out/alias" "$out/alias-after.tsv" { exit 1 }
+grep -F "$az_source" "$out/alias-after.tsv"
+pass origin-change-removed
+capture fp-lookup 2 env CATFOOD_ROOT="$wb" CATFOOD_TARGET=container CATFOOD_CHECKOUTS="$out/locations.tsv" "$cf/catfood" where flexible-pipes
+grep -F 'unknown Cat Food tool' "$out/captures/fp-lookup.err"
+mark GAP no-flexible-pipes-inventory
+proc links (workspace) {
+  "$grease" "$cf/update-tools.ysh" "$workspace" 12 "$cf/tools.tsv" 1 "$wb/.build" d
+}
+links "$wb"
+test "$(readlink -f "$wb/bin/grease")" = "$(readlink -f "$grease")"
+sha256sum "$wb/bin/az" "$wb/bin/abe" "$wb/bin/aa" > "$out/wrappers.sha256"
+links "$wb"
+sha256sum -c "$out/wrappers.sha256"
+pass stable-relink
+test ! -e "$wb/bin/indeed"
+test ! -e "$wb/bin/jobicy"
+test ! -e "$wb/bin/zillow"
+test ! -e "$wb/bin/amazon-jobs"
+mark GAP missing-job-and-zillow-launchers
+test "$(readlink -f "$wb/bin/nhtsa-vin")" = "$cli/build/exec/nhtsa-vin"
+mkdir "$out/jobs-only"
+ln -s "$root/amazonjobs" "$out/jobs-only/idric-cli"
+links "$out/jobs-only"
+test "$(readlink -f "$out/jobs-only/bin/amazon-jobs")" = "$root/amazonjobs/build/exec/amazon-jobs"
+pass amazon-jobs-separate-branch
+make -s -C "$root/az" install DESTDIR="$out/collision" PREFIX=/usr
+cmp "$root/az/bin/az" "$out/collision/usr/bin/az"
+cmp "$root/az/bin/abe" "$out/collision/usr/bin/abe"
+make -s -C "$cli" install DESTDIR="$out/collision" PREFIX=/usr
+capture old-az 1 cmp -s "$root/az/bin/az" "$out/collision/usr/bin/az"
+capture old-abe 1 cmp -s "$root/az/bin/abe" "$out/collision/usr/bin/abe"
+cmp "$cli/bin/az" "$out/collision/usr/bin/az"
+cmp "$cli/bin/abe" "$out/collision/usr/bin/abe"
+sha256sum "$root/az/bin/az" "$root/az/bin/abe" "$out/collision/usr/bin/az" "$out/collision/usr/bin/abe" > "$out/collision.sha256"
+mark GAP generic-install-overwrites-az-abe
+pass stale-namesakes-detected
+var isolated = ["env", "-u", "INDEED_ACCESS_TOKEN", "-u", "AA", "AZ_CONFIG_DIR=$out/config", "AZ_STATE_DIR=$out/state", "AZ_CACHE_DIR=$out/cache", "XDG_CONFIG_HOME=$out/config", "KITCHEN_ROOT=$root/kitchen", "PREFIX=$wb", "GREASE=$grease"]
+
+# Real az search parser, synthetic transport confined to this subprocess.
+mkdir "$out/fixture-http"
+install -m 755 "$kit/search-response.grease" "$out/fixture-http/curl"
+var http = ["PATH=$out/fixture-http:$wb/bin:/usr/bin:/bin"]
+capture two 0 @isolated @http RESPONSE_KIND=two REQUEST_RECORD="$out/request-two" "$wb/bin/az" search 'synthetic fixture'
+grep -Fx 'https://www.amazon.com/s?k=synthetic%20fixture' "$out/request-two"
+printf 'asin\tamount\tcurrency\tbuy_url\ttitle\nB012345678\t\t\thttps://www.amazon.com/dp/B012345678?tag=macguyver03-20\t\nB098765432\t\t\thttps://www.amazon.com/dp/B098765432?tag=macguyver03-20\t\n' > "$out/expected-search"
+cmp "$out/expected-search" "$out/captures/two.out"
+pass az-search-deduplicates-two-synthetic-items
+capture challenge 0 @isolated @http RESPONSE_KIND=challenge REQUEST_RECORD="$out/request-challenge" "$wb/bin/az" search 'synthetic fixture'
+cmp "$out/request-two" "$out/request-challenge"
+test "$(wc -l < "$out/captures/challenge.out")" = 1
+grep -F 'no product ASINs' "$out/captures/challenge.err"
+mark GAP az-challenge-reports-success
+
+capture bad-asin 2 @isolated "$wb/bin/az" link fake
+empty bad-asin
+grep -F '10-character ASIN' "$out/captures/bad-asin.err"
+pass az-rejects-invalid-asin
+capture aa-invalid 2 @isolated "$wb/bin/aa" resolve bad
+empty aa-invalid
+grep -F '32-character hexadecimal' "$out/captures/aa-invalid.err"
+pass aa-refuses-malformed-input
+capture zillow 1 @isolated "$grease" "$root/az/bin/zillow" research list
+grep -F "Undefined variable 'HOME'" "$out/captures/zillow.err"
+mark GAP zillow-grease-environment
+capture blocked 3 @isolated "$prefix/bin/indeed" search --what '480 V maintenance' --where 'Whitmore Lake, MI'
+empty blocked
+grep -F ACCESS_BLOCKED "$out/captures/blocked.err"
+pass no-token-no-postings
+capture malformed 6 @isolated "$prefix/bin/indeed" fixture "$cli/checkpoints/indeed/fixtures/malformed.json"
+empty malformed
+pass malformed-input-refused
+capture conflict 9 @isolated "$prefix/bin/jobicy" fixture "$cli/checkpoints/jobicy/fixtures/conflicting.json"
+empty conflict
+pass conflicting-ids-refused
+capture wrongvin 6 @isolated "$wb/bin/nhtsa-vin" fixture 1HGCM82633A004352 "$cli/checkpoints/nhtsa/fixtures/mismatched.json"
+empty wrongvin
+pass mismatched-vin-refused
+
+# All edits to pipeline specs below occur in a throwaway local clone.
+git clone -q --local --no-hardlinks "$root/flexible-pipes" "$fp"
+var commit = "$(git -C "$root/flexible-pipes" rev-parse HEAD)"
+test "$(git -C "$fp" rev-parse HEAD)" = "$commit"
+var amazon = ["/usr/bin/python3", runner, "amazon-az"]
+capture wrapper 1 @isolated AZ_COMMAND=link AMAZON_TARGET=B012345678 @amazon --runs-root "$out/default-az"
+jq -e '.status=="FAIL" and .stages[0].exit_code!=0' "$out/captures/wrapper.out"
+grep -F 'strict_errexit' "$(find "$out/default-az" -path '*/01-amazon-az/stderr.bin')"
+test ! -s "$(find "$out/default-az" -path '*/01-amazon-az/stdout.bin')"
+mark GAP kitchen-reinterprets-wrapper
+capture source-az 0 @isolated AZ_COMMAND=link AMAZON_TARGET=B012345678 AZ_BIN="$root/az/bin/az" @amazon --runs-root "$out/source-az"
+jq -e '.status=="PASS" and .qualified_operation==false' "$out/captures/source-az.out"
+@isolated "$wb/bin/az" link B012345678 > "$out/terminal-az"
+cmp "$(find "$out/source-az" -path '*/01-amazon-az/stdout.bin')" "$out/terminal-az"
+pass kitchen-source-matches-terminal
+capture wrong-kitchen 1 @isolated KITCHEN_ROOT="$root/az" AZ_COMMAND=link AMAZON_TARGET=B012345678 @amazon --runs-root "$out/wrong-kitchen"
+grep -F 'missing Kitchen AZ helper' "$(find "$out/wrong-kitchen" -path '*/01-amazon-az/stderr.bin')"
+pass wrong-helper-rejected
+
+
+# Private candidate, kept distinct from the original Cat Food baseline.
+git clone -q --no-hardlinks "$cf" "$out/candidate"
+git -C "$out/candidate" apply --check "$kit/candidate.patch"
+git -C "$out/candidate" apply "$kit/candidate.patch"
+var releases = "$wb/job-clients"
+mkdir -p "$releases/good/bin"
+cd -- "$prefix"
+sha256sum bin/indeed bin/jobicy bin/indeed_app/indeed.so bin/indeed_app/libicu_transport.so bin/indeed_app/libidris2_support.so bin/indeed_app/source.sha256 bin/jobicy_app/jobicy.so bin/jobicy_app/libicu_transport.so bin/jobicy_app/libidris2_support.so bin/jobicy_app/source.sha256 > "$out/required-files.sha256"
+cp -R bin/indeed bin/jobicy bin/indeed_app bin/jobicy_app "$releases/good/bin/"
+cd -- "$out/foreign"
+proc select_release (name) {
+  var folder = "$releases/$name"
+  cd -- "$folder"
+  sha256sum --strict --check "$out/required-files.sha256"
+  test -x bin/indeed
+  test -x bin/jobicy
+  test "$(bin/indeed --version)" = 'indeed 0.1.0'
+  test "$(bin/jobicy version)" = 'jobicy 0.1.0'
+  cd -- "$out/foreign"
+  ln -s "$folder" "$releases/next"
+  mv -Tf "$releases/next" "$releases/current"
+}
+select_release good
+"$grease" "$out/candidate/update-tools.ysh" "$wb" 12 "$out/candidate/tools.tsv" 1 "$wb/.build" d
+test "$(readlink -f "$wb/bin/indeed")" = "$releases/good/bin/indeed"
+test "$(readlink -f "$wb/bin/jobicy")" = "$releases/good/bin/jobicy"
+sha256sum --quiet -c "$out/wrappers.sha256"
+pass candidate-exposes-both-jobs-and-keeps-az
+cp -R "$releases/good" "$releases/incomplete"
+mv "$releases/incomplete/bin/indeed_app/libicu_transport.so" "$out/withheld.so"
+try { select_release incomplete > "$out/captures/incomplete.out" 2> "$out/captures/incomplete.err" }
+var missing_code = _error.code
+test "$missing_code" = 1
+grep -F 'bin/indeed_app/libicu_transport.so: FAILED' "$out/captures/incomplete.out"
+test "$(readlink "$releases/current")" = "$releases/good"
+cd -- "$out/foreign"
+pass missing-library-retains-previous-installation
+cp -R "$releases/good" "$releases/substituted"
+cp "$releases/good/bin/indeed_app/indeed.so" "$releases/substituted/bin/jobicy_app/jobicy.so"
+try { select_release substituted > "$out/captures/substituted.out" 2> "$out/captures/substituted.err" }
+var substituted_code = _error.code
+test "$substituted_code" = 1
+grep -F 'bin/jobicy_app/jobicy.so: FAILED' "$out/captures/substituted.out"
+test "$(readlink "$releases/current")" = "$releases/good"
+cd -- "$out/foreign"
+pass changed-payload-retains-previous-installation
+
+
+# The maintained acceptance pipelines have stricter prerequisites than the local diagnostic.
+var cli_head = "$(git -C "$cli" rev-parse HEAD)"
+var ai_head = "$(git -C "$ai" rev-parse HEAD)"
+capture absent-verifier 1 @isolated /usr/bin/python3 "$runner" indeed-cli-acceptance --runs-root "$out/required-verifier" --param "grease=$grease" --param "kitchen-task=$root/kitchen/tasks/indeed-cli/1.grease" --param "cli-root=$cli" --param "cli-head=$cli_head" --param "program=$wb/bin/indeed" --param "aici-root=$ai" --param "aici-head=$ai_head" --param "aici=$out/absent/aici"
+jq -e '.status=="FAIL" and .stages[0].exit_code==0 and .failed_stage=="installed-indeed-kitchen-and-aici" and .stages[1].exit_code!=0' "$out/captures/absent-verifier.out"
+grep -F 'test -x "$aici"' "$(find "$out/required-verifier" -path '*/02-installed-indeed-kitchen-and-aici/stderr.bin')"
+pass maintained-indeed-withholds-acceptance
+capture incomplete-jobicy 2 @isolated /usr/bin/python3 "$runner" jobicy-cli-acceptance --runs-root "$out/incomplete-jobicy" --param "grease=$grease"
+grep -F 'missing required pipeline parameter: environment' "$out/captures/incomplete-jobicy.err"
+pass maintained-jobicy-requires-full-parameters
+
+var query = "$cli/checkpoints/indeed/fixtures/requirements.json"
+var statuses = "$cli/checkpoints/jobicy/fixtures/status.json"
+var large = "$cli/checkpoints/jobicy/fixtures/exact-id.json"
+var honda = "$cli/checkpoints/nhtsa/fixtures/honda-synthetic.json"
+var params = ["--param","az=$wb/bin/az","--param","abe=$wb/bin/abe","--param","indeed=$wb/bin/indeed","--param","requirements=$query","--param","jobicy=$wb/bin/jobicy","--param","statuses=$statuses","--param","large=$large","--param","vin=$wb/bin/nhtsa-vin","--param","honda=$honda","--param","amazon-jobs=$out/jobs-only/bin/amazon-jobs","--param","aa=$wb/bin/aa"]
+jq -n --arg wb "$wb/bin" --arg installed "$wb/bin" --arg jobs "$out/jobs-only/bin/amazon-jobs" --arg base "$cli/checkpoints" '{az:($wb+"/az"),abe:($wb+"/abe"),aa:($wb+"/aa"),indeed:($installed+"/indeed"),jobicy:($installed+"/jobicy"),vin:($wb+"/nhtsa-vin"),"amazon-jobs":$jobs,requirements:($base+"/indeed/fixtures/requirements.json"),statuses:($base+"/jobicy/fixtures/status.json"),large:($base+"/jobicy/fixtures/exact-id.json"),honda:($base+"/nhtsa/fixtures/honda-synthetic.json")}' > "$out/bindings.json"
+var file = "$fp/pipelines/ashtray-offline.json"
+cp "$spec" "$file"
+var digest = "$(sha256sum "$spec" | cut -d ' ' -f1)"
+var pipeline = ["/usr/bin/python3", runner, "ashtray-offline"]
+var gate = ["jq","-e","--slurpfile","spec",spec,"--slurpfile","bindings","$out/bindings.json","--arg","commit",commit,"--arg","digest",digest,"-f","$kit/verify.jq"]
+capture multi 0 @isolated @pipeline @params --runs-root "$out/baseline"
+var run = "$(find "$out/baseline" -mindepth 1 -maxdepth 1 -type d)"
+var receipt = "$run/receipt.json"
+@gate "$receipt"
+cmp "$receipt" "$out/captures/multi.out"
+pass nine-ordered-operations
+jq -r '.stages[] | ("0"+(.index|tostring)+"-"+.name+"/") as $d | (.stdout_sha256+"  "+$d+"stdout.bin"),(.stderr_sha256+"  "+$d+"stderr.bin")' "$receipt" > "$out/streams.sha256"
+cd -- "$run"
+sha256sum -c "$out/streams.sha256"
+pass streams-match-all-eighteen-digests
+printf '%s\n' 'https://www.amazon.com/dp/B012345678?tag=macguyver03-20' > "$out/expected-link"
+cmp 01-amazon-link/stdout.bin "$out/expected-link"
+cmp 01-amazon-link/stdout.bin "$out/terminal-az"
+pass amazon-link-tag-and-id
+printf '%s\n' 'https://affiliates.abebooks.com/c/349003/77798/2029?u=https%3A%2F%2Fwww.abebooks.com%2Fservlet%2FBookDetailsPL%3Fbi%3D22908240098' > "$out/expected-abe"
+cmp 02-abe-link/stdout.bin "$out/expected-abe"
+pass abe-encoded-destination
+printf '%s\n' 'https://www.indeed.com/jobs?q=480%20V%20maintenance&l=Whitmore%20Lake%2C%20MI' > "$out/expected-url"
+cmp 03-indeed-url/stdout.bin "$out/expected-url"
+pass local-job-query-encoding
+var proof = "$ai/indeed/requirements.expected.tsv"
+var status = "$ai/jobicy/status.expected.tsv"
+var audit = "$run/04-indeed-audit/stdout.bin"
+var feed = "$run/05-jobicy-status/stdout.bin"
+"$verify" indeed "$audit" "$proof"
+pass indeed-ten-proof-decisions
+"$verify" jobicy "$feed" "$status"
+pass jobicy-three-statuses
+grep -F '"id":9007199254740993,' 06-jobicy-exact/stdout.bin > /dev/null
+grep -F '"salaryMin":9007199254740995,' 06-jobicy-exact/stdout.bin > /dev/null
+grep -F '"provenance":"offline-fixture"' 06-jobicy-exact/stdout.bin > /dev/null
+test "$(wc -l < 06-jobicy-exact/stdout.bin)" = 1
+pass jobicy-exact-integers
+grep -Fx "$(printf 'Make\tpresent\tHONDA')" 07-vin-fixture/stdout.bin
+grep -Fx "$(printf 'Trim\tpresent\t')" 07-vin-fixture/stdout.bin
+grep -Fx "$(printf 'Series\tmissing\t')" 07-vin-fixture/stdout.bin
+grep -F 'supplied-fixture' 07-vin-fixture/stdout.bin
+pass vin-empty-versus-absent
+grep -Fx 'PASS: JSON, job normalization, and experience filtering' 08-amazon-jobs/stdout.bin
+pass amazon-employment-self-test
+grep -F 'aa resolve MD5' 09-aa-help/stdout.bin
+pass aa-command-surface
+cd -- "$out/foreign"
+
+# Substitute plausible output, one change at a time.
+sed 's/\toriginal\t\(.*\)\t1\t/\toriginal\t\1\t5\t/' "$audit" > "$out/false-proof"
+sed 's/\tunknown\t/\tclosed\t/' "$feed" > "$out/false-closed"
+sed 's/\toffline-fixture\t/\tlive-provider\t/' "$feed" > "$out/false-live"
+head -n 10 "$audit" > "$out/missing-row"
+capture altered-proof 1 "$verify" indeed "$out/false-proof" "$proof"
+capture altered-status 1 "$verify" jobicy "$out/false-closed" "$status"
+capture altered-provenance 1 "$verify" jobicy "$out/false-live" "$status"
+capture short-table 1 "$verify" indeed "$out/missing-row" "$proof"
+capture empty-table 1 "$verify" indeed /dev/null "$proof"
+capture provider-swap 1 "$verify" indeed "$feed" "$proof"
+pass rejects-six-content-mutations
+jq '.stages[3].argv=["/usr/bin/true"]' "$spec" > "$file"
+capture noop 0 @isolated @pipeline @params --runs-root "$out/substitution"
+jq -e '.status=="PASS" and .stages[3].exit_code==0' "$out/captures/noop.out"
+test ! -s "$(find "$out/substitution" -path '*/04-indeed-audit/stdout.bin')"
+capture reject-noop 1 @gate "$out/captures/noop.out"
+pass rejects-successful-no-op
+jq 'del(.stages[3])' "$spec" > "$file"
+capture missing-stage 2 @isolated @pipeline @params --runs-root "$out/omitted"
+grep -F 'missing required stages: indeed-audit' "$out/captures/missing-stage.err"
+pass runner-rejects-missing-stage
+jq 'del(.stages[3],.required_stages[3])' "$spec" > "$file"
+capture deleted 0 @isolated @pipeline @params --runs-root "$out/deleted"
+capture reject-deleted 1 @gate "$out/captures/deleted.out"
+pass rejects-deletion-from-both-lists
+jq '.stages[3].argv[0]="/usr/bin/true"' "$receipt" > "$out/forged.json"
+capture reject-argv 1 @gate "$out/forged.json"
+pass rejects-substituted-argv-with-original-digest
+cp -R "$run" "$out/altered"
+cp "$out/false-closed" "$out/altered/05-jobicy-status/stdout.bin"
+cd -- "$out/altered"
+capture reject-bytes 1 sha256sum -c "$out/streams.sha256"
+grep -F '05-jobicy-status/stdout.bin: FAILED' "$out/captures/reject-bytes.out"
+pass rejects-tampered-stream
+cd -- "$out/foreign"
+cp "$spec" "$file"
+sha256sum "$prefix/bin/indeed" "$prefix/bin/jobicy" "$prefix/bin/nhtsa-vin" "$prefix/bin/indeed_app/indeed.so" "$prefix/bin/jobicy_app/jobicy.so" "$prefix/bin/nhtsa-vin_app/nhtsa-vin.so" "$prefix/bin/indeed_app/libicu_transport.so" "$prefix/bin/jobicy_app/libicu_transport.so" "$prefix/bin/nhtsa-vin_app/libicu_transport.so" "$prefix/bin/indeed_app/libidris2_support.so" "$root/amazonjobs/build/exec/amazon-jobs" "$root/amazonjobs/build/exec/amazon-jobs_app/amazon-jobs.so" "$grease" "$verify" "$kit/build/exec/verify-jobs_app/verify-jobs.so" "$runner" "$spec" "$kit/verify.jq" "$proof" "$status" "$query" "$statuses" "$large" "$honda" > "$out/artifacts.sha256"
+printf 'COMPLETE\tcontainer diagnostics only\n' > "$out/completed.tsv"
+cat "$out/completed.tsv"

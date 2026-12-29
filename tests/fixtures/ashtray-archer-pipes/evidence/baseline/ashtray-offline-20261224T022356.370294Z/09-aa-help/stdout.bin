@@ -1,0 +1,11 @@
+aa -- Anna's Archive member fast-download URL resolver
+
+usage:
+  aa resolve MD5
+  aa doctor
+
+`resolve` calls Anna's Archive's stable member JSON endpoint and prints the
+returned download URL. It does not scrape search pages or download the file.
+
+The membership secret is read from the AA environment variable.
+HTTP requests are made only through ICU; there is no curl fallback.

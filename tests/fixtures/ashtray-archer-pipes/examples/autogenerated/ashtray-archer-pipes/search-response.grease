@@ -1,0 +1,13 @@
+#!/usr/bin/env grease
+# Test-only transport. Emit only the named synthetic response. No HTTP.
+var mode = get(ENV, 'RESPONSE_KIND') or ''
+var record = get(ENV, 'REQUEST_RECORD') or ''
+test -n "$record"
+printf '%s\n' "$@" > "$record"
+if (mode === 'two') {
+  printf '%s\n' '<div data-asin="B012345678"></div><div data-asin="B098765432"></div><div data-asin="B012345678"></div>'
+} elif (mode === 'challenge') {
+  printf '%s\n' '<html><title>Robot Check</title><form action="/errors/validateCaptcha"><input name="amzn"></form></html>'
+} else {
+  exit 22
+}

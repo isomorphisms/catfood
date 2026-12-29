@@ -1,0 +1,17 @@
+Provider	present	NHTSA vPIC
+Evidence	present	supplied-fixture; not live provider evidence
+URL	present	https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/1HGCM82633A004352?format=json
+VIN	present	1HGCM82633A004352
+ModelYear	present	2003
+Make	present	HONDA
+Model	present	Accord
+Trim	present	
+Series	missing	
+BodyClass	present	Coupe
+DriveType	present	FWD/Front-Wheel Drive
+EngineCylinders	present	6
+DisplacementL	present	3.0
+FuelTypePrimary	present	Gasoline
+PlantCountry	present	UNITED STATES (USA)
+ErrorCode	present	0
+ErrorText	present	synthetic fixture; not a provider decode

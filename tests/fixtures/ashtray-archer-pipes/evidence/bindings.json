@@ -1,0 +1,13 @@
+{
+  "az": "/fixture-root/acceptance/workbench/bin/az",
+  "abe": "/fixture-root/acceptance/workbench/bin/abe",
+  "aa": "/fixture-root/acceptance/workbench/bin/aa",
+  "indeed": "/fixture-root/acceptance/workbench/bin/indeed",
+  "jobicy": "/fixture-root/acceptance/workbench/bin/jobicy",
+  "vin": "/fixture-root/acceptance/workbench/bin/nhtsa-vin",
+  "amazon-jobs": "/fixture-root/acceptance/jobs-only/bin/amazon-jobs",
+  "requirements": "/fixture-root/pinned/idric-cli/checkpoints/indeed/fixtures/requirements.json",
+  "statuses": "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/status.json",
+  "large": "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/exact-id.json",
+  "honda": "/fixture-root/pinned/idric-cli/checkpoints/nhtsa/fixtures/honda-synthetic.json"
+}

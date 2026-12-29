@@ -1,0 +1,187 @@
+{
+  "acceptance_scope": "caller-supplied-command-execution",
+  "excluded_claims": [
+    "approved-operation",
+    "verified-human-handoff",
+    "deployment"
+  ],
+  "execution_mode": "exploratory",
+  "finished_at": "2026-12-24T02:24:04.410512+00:00",
+  "github_sha_declared": null,
+  "parameters": {
+    "aa": "/fixture-root/acceptance/workbench/bin/aa",
+    "abe": "/fixture-root/acceptance/workbench/bin/abe",
+    "amazon-jobs": "/fixture-root/acceptance/jobs-only/bin/amazon-jobs",
+    "az": "/fixture-root/acceptance/workbench/bin/az",
+    "honda": "/fixture-root/pinned/idric-cli/checkpoints/nhtsa/fixtures/honda-synthetic.json",
+    "indeed": "/fixture-root/acceptance/workbench/bin/indeed",
+    "jobicy": "/fixture-root/acceptance/workbench/bin/jobicy",
+    "large": "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/exact-id.json",
+    "requirements": "/fixture-root/pinned/idric-cli/checkpoints/indeed/fixtures/requirements.json",
+    "statuses": "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/status.json",
+    "vin": "/fixture-root/acceptance/workbench/bin/nhtsa-vin"
+  },
+  "pipeline": "ashtray-offline",
+  "pipeline_path": "pipelines/ashtray-offline.json",
+  "pipeline_sha256": "d27dec1d437dd1b58562f0950a78a21e3db0c9ef03da4a9cae24355fe0f9bae9",
+  "qualified_operation": false,
+  "repository_commit": "43257f85aa3233d59c63e949f6a4d6eda8a20fb2",
+  "runner": {
+    "machine": "x86_64",
+    "python": "3.13.5",
+    "release": "6.18.64",
+    "system": "Linux"
+  },
+  "schema_version": 1,
+  "stages": [
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/az",
+        "link",
+        "B012345678"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:02.060972+00:00",
+      "index": 1,
+      "kind": "command",
+      "name": "amazon-link",
+      "started_at": "2026-12-24T02:24:01.791812+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "80cc29286916d5827bd0233660be288a4e5f9cb8ec05890786bbe21997e89980"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/abe",
+        "link",
+        "https://www.abebooks.com/servlet/BookDetailsPL?bi=22908240098"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:02.224377+00:00",
+      "index": 2,
+      "kind": "command",
+      "name": "abe-link",
+      "started_at": "2026-12-24T02:24:02.061118+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "0345d463225fae8b5f9e93bed009054544b2cd55ee53cbcb219f7d70b5422aca"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/indeed",
+        "url",
+        "--what",
+        "480 V maintenance",
+        "--where",
+        "Whitmore Lake, MI"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:02.644639+00:00",
+      "index": 3,
+      "kind": "command",
+      "name": "indeed-url",
+      "started_at": "2026-12-24T02:24:02.224540+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "9e20595754df3e12994ebf1ec78c516a4689749268a5b17c04713c64da808e74"
+    },
+    {
+      "argv": [
+        "/usr/bin/true"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:02.650132+00:00",
+      "index": 4,
+      "kind": "command",
+      "name": "indeed-audit",
+      "started_at": "2026-12-24T02:24:02.644981+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/jobicy",
+        "fixture",
+        "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/status.json"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:02.997122+00:00",
+      "index": 5,
+      "kind": "command",
+      "name": "jobicy-status",
+      "started_at": "2026-12-24T02:24:02.652711+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "923aecb01beb1378662ac3a1f60dc2c58bd9e84cd9ba5987fa0f188a300b13c6"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/jobicy",
+        "fixture",
+        "/fixture-root/pinned/idric-cli/checkpoints/jobicy/fixtures/exact-id.json",
+        "--format",
+        "jsonl"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:03.936990+00:00",
+      "index": 6,
+      "kind": "command",
+      "name": "jobicy-exact",
+      "started_at": "2026-12-24T02:24:02.997324+00:00",
+      "stderr_sha256": "0ed7b52459ddfbba61517e318e44b0cba2bd9272f1f6a0f176df4d961adeb0c1",
+      "stdout_sha256": "afce0275b69178573bcd99309d46edf38893aaf03b24db0a3ecf2af309804b88"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/nhtsa-vin",
+        "fixture",
+        "1HGCM82633A004352",
+        "/fixture-root/pinned/idric-cli/checkpoints/nhtsa/fixtures/honda-synthetic.json",
+        "--tsv"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:04.138043+00:00",
+      "index": 7,
+      "kind": "command",
+      "name": "vin-fixture",
+      "started_at": "2026-12-24T02:24:03.937147+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "42e941ea6600763240472eeca4d5816b355a7fd6cfe6567d4db56a820501c5fd"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/jobs-only/bin/amazon-jobs",
+        "--self-test"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:04.333388+00:00",
+      "index": 8,
+      "kind": "command",
+      "name": "amazon-jobs",
+      "started_at": "2026-12-24T02:24:04.138372+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "5793846400f2442dbf9cd85cb8c1f38b4c3c78825ac9c62aff084f6955ef8b79"
+    },
+    {
+      "argv": [
+        "/fixture-root/acceptance/workbench/bin/aa",
+        "help"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "finished_at": "2026-12-24T02:24:04.410443+00:00",
+      "index": 9,
+      "kind": "command",
+      "name": "aa-help",
+      "started_at": "2026-12-24T02:24:04.333561+00:00",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "5f71a6cc473172ca1064c18afef42f27fb7eba13d7294c5f110353e8c911231a"
+    }
+  ],
+  "started_at": "2026-12-24T02:24:01.787541+00:00",
+  "status": "PASS"
+}

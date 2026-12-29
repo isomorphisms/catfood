@@ -1,0 +1,16 @@
+id	owner	depends_on	change	accept_when	current_evidence
+A1	isomorphisms/ai-ci	-	Declare required commands and expected semantics independently	Reject missing stages even when declaration shrinks, no-op success, substituted argv, corrupt streams and false live provenance	Local test harness only
+A2	isomorphisms/catfood	-	Register Flexible Pipes and Kitchen as host dependencies with Android host-only classification	Lookup verifies origin and commit, detects changed remote and two candidate installations	FP lookup returned 2
+B1	dilapidated-shed/idric-cli	-	Isolate legacy az and abe installers	Both install orders preserve Ashtray-Archer bytes and leave application-specific targets intact	Collision reproduced in disposable prefix
+B2	isomorphisms/kitchen	-	Rebuild separate pinned native ICU libraries and verifier via ICK	Retain compiler qualification, source IDs and per-provider artifact hashes including external Chez runtime	Only diagnostic prebuilt native library
+B3	isomorphisms/catfood	A1,A2,B1,B2	Stage immutable job releases and select atomically	Reinstall and rollback preserve known-good commands after interruption, swapped files, missing libraries and mismatched architecture	Temporary patch and two rejected releases
+C1	isomorphisms/kitchen	-	Distinguish installed AZ launcher from Grease program source	Both declared entry types match the terminal on identical input and fail for the opposite type	Default wrapper failed, explicit source passed
+C2	Ashtray-Archer/az	-	Detect search challenges and validate item identity	Synthetic and permitted live checks retain access failures and prevent guessed results	Challenge returned zero exit
+C3	Ashtray-Archer/az	-	Import Zillow configuration under Grease	Catalog and research URL match declared table using deployed engine	Undefined HOME under D
+C4	isomorphisms/catfood	A1,C1,C2	Requalify AZ consumer record	Replace known-bad selection only after independent item, tag and failure-path receipts	Known-bad pin
+D1	dilapidated-shed/idric-cli	A1	Reconcile Amazon.jobs with selected CLI source	Current CLI branch produces and installs amazon-jobs without disturbing Indeed or Jobicy	Separate tree only
+D2	isomorphisms/flexible-pipes	A1,B3,C4,D1	Add separately named offline operation with fixed executable resolution	Nine operations match observed terminal data, independently admitted argv, outputs and provider semantics	Local exploratory pipeline only
+D3	isomorphisms/flexible-pipes	D2	Run authorized provider-specific jobs	Preserve blocked, throttled, partial, empty and complete outcomes plus scoped raw evidence	No live service in this run
+D4	isomorphisms/ai-ci	D2,D3	Compare user-visible result with observed records	Reject day-shift upgrade, inferred closure, false zero and invented prices	Proposed
+E1	isomorphisms/flexible-pipes	D4	Qualify a registered worker and delivery independently	Allowlisted operation, reviewed authorization, pinned installation, isolated worker and actual observed answer	Inactive, separate promotion decision required
+E2	isomorphisms/catfood	B3	Verify any requested mobile targets separately	Per-device ABI package, installed launch and behavior receipts for the target	No mobile testing

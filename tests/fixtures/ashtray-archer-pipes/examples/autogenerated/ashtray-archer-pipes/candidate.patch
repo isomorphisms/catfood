@@ -1,0 +1,15 @@
+diff --git a/update-tools.ysh b/update-tools.ysh
+--- a/update-tools.ysh
++++ b/update-tools.ysh
+@@ -309,6 +309,11 @@ install_command_links() {
+         "$workspace/fieldmouse/build/exec/fieldmouse"
+     link_first amazon-jobs \
+         "$workspace/idric-cli/build/exec/amazon-jobs"
++    # Container experiment only. Admission is exercised separately by run.grease.
++    link_first indeed \
++        "$workspace/job-clients/current/bin/indeed"
++    link_first jobicy \
++        "$workspace/job-clients/current/bin/jobicy"
+     link_first icu \
+         "$workspace/icu/build/exec/icu"
+     # Only expose a successfully built Idriç application. Source inventory

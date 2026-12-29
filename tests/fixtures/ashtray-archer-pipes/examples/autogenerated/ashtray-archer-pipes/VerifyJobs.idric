@@ -1,0 +1,60 @@
+module VerifyJobs
+
+import Data.List
+import Data.List1
+import Data.Text
+import System
+import System.File
+
+data Feed = ProofAudit | JobStatus
+
+header : Feed → Text
+header ProofAudit = "provider\tevidence\tjob_id\temployer\tsource_url\tobserved\tcategory\trequirement"
+header JobStatus = "source\tprovenance\tid\tstatus\tcheckedAt\tobservedAt\trequestUrl\tapiVersion"
+
+expected_count : Feed → Number
+expected_count ProofAudit = 10
+expected_count JobStatus = 3
+
+project : Feed → Text → Maybe Text
+project feed row =
+  case (feed, forget (split (≟ '\t') row)) of
+    (ProofAudit, ["Indeed", "synthetic-fixture", identity, _, _, _, category, clause]) ⇒
+      Just (identity ++ "\t" ++ category ++ "\t" ++ clause)
+    (JobStatus, ["Jobicy", "offline-fixture", identity, status, _, _, _, _]) ⇒
+      Just (identity ++ "\t" ++ status)
+    _ ⇒ Nothing
+
+accepts : Feed → Text → Text → Bool
+accepts feed captured expected =
+  case lines captured of
+    [] ⇒ False
+    heading :: rows ⇒
+      heading ≟ header feed && length rows ≟ expected_count feed &&
+      captured ≟ unlines (heading :: rows) &&
+      case the (Maybe (List Text)) (traverse (project feed) rows) of
+        Nothing ⇒ False
+        Just projected ⇒ unlines projected ≟ expected
+
+-- File and process errors are handled at the I/O boundary.
+covering
+check : Feed → Text → Text → IO ()
+check feed captured_path expected_path = do
+  captured ← readFile captured_path
+  expected ← readFile expected_path
+  case (captured, expected) of
+    (Right rows, Right oracle) ⇒
+      if accepts feed rows oracle then putStrLn "MATCH"
+      else do
+        putStrLn "REJECT"
+        exitWith (ExitFailure 1)
+    _ ⇒ exitWith (ExitFailure 7)
+
+covering
+main : IO ()
+main = do
+  arguments ← getArgs
+  case drop 1 arguments of
+    ["indeed", captured, expected] ⇒ check ProofAudit captured expected
+    ["jobicy", captured, expected] ⇒ check JobStatus captured expected
+    _ ⇒ exitWith (ExitFailure 2)
