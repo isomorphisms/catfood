@@ -1,6 +1,146 @@
 """Declared owner acquisition controls: no download and no invented runtime pass."""
 import provision
-from builtins import ValueError
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+from builtins import ValueError, RuntimeError, FileNotFoundError
+
+check ∈ object ← TestCase()
+
+def result(payload ∈ bytes, status ∈ int) → object:
+    return subprocess.CompletedProcess(["fixture"], status, payload, b"")
+
+def exercise_profile(work ∈ str, source_build ∈ bool, replies ∈ list[object], rejection ∈ str) → None:
+    # Simulate host and process results, but run real file copies, hashing
+    # and production sequencing through the first attempted package update.
+    expected ∈ list[object] ← [result(provision.ICK.encode(), 0), result(provision.ITHON.encode(), 0)]
+    expected.extend(replies)
+    expected.append(RuntimeError("end of fixture"))
+    arguments ∈ list[str] ← ["provision.pi", work]
+    if source_build:
+        arguments.insert(1, "source-profile")
+    with patch.object(provision, "require_host"), patch.object(sys, "argv", arguments):
+        with patch.object(subprocess, "run", side_effect=expected) as commands:
+            with redirect_stdout(io.StringIO()):
+                try:
+                    if rejection:
+                        with check.assertRaisesRegex(ValueError, rejection):
+                            provision.main()
+                    else:
+                        with check.assertRaisesRegex(RuntimeError, "end of fixture"):
+                            provision.main()
+                        commands.assert_called_with(["sudo", "apt-get", "update"], cwd=work, capture_output=True)
+                finally:
+                    if Path(work + "/provision/apt-update").exists():
+                        check.assertFalse(rejection, "Package update attempted despite " + rejection)
+                        check.assertTrue(Path(work + "/profile/grease.tsv").is_file(), "Package update before Grease preflight")
+    check.assertEqual(Path(work + "/provision/apt-update").exists(), not rejection)
+    check.assertEqual(Path(work + "/profile/grease.tsv").is_file(), not rejection)
+    for stage in ["apt-install", "venv", "materialize", "configure", "build"]:
+        check.assertFalse(Path(work + "/provision/" + stage).exists())
+
+def archive_controls(artifact ∈ dict[str, object], owner ∈ dict[str, object], inherited ∈ str) → None:
+    link ∈ dict[str, str] ← {"path": "source", "mode": "160000", "type": "commit", "sha": inherited}
+    tree ∈ dict[str, object] ← {"tree": [link], "truncated": False}
+    empty ∈ list[dict[str, str]] ← []
+    for entries in [empty, [link, link]]:
+        with check.assertRaisesRegex(ValueError, "exactly one"):
+            provision.inherited_source({"tree": entries, "truncated": False})
+    with check.assertRaisesRegex(ValueError, "Incomplete"):
+        provision.inherited_source({"tree": [link], "truncated": True})
+    with check.assertRaisesRegex(ValueError, "Wrong Grease source gitlink"):
+        provision.inherited_source({"tree": [{"path": "source", "mode": "100644", "type": "blob"}], "truncated": False})
+    forged ∈ dict[str, str] ← link.copy()
+    forged["sha"] ← "forged"
+    with check.assertRaisesRegex(ValueError, "inherited source"):
+        provision.inherited_source({"tree": [forged], "truncated": False})
+    payload ∈ bytes ← b"archive fixture"
+    buffer ∈ object ← io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("bin/ysh", payload)
+    data ∈ bytes ← buffer.getvalue()
+    checksum ∈ str ← provision.digest(data)
+    metadata ∈ dict[str, object] ← artifact.copy()
+    metadata["digest"] ← "sha256:" + checksum
+    replies ∈ list[object] ← [result(json.dumps(metadata).encode(), 0), result(json.dumps(owner).encode(), 0),
+        result(json.dumps(tree).encode(), 0), result(data, 0), result(b"", 0), result(b"rhs-runtime\n", 0)]
+    instant ∈ object ← time.strptime("2026-10-19", "%Y-%m-%d")
+    with patch.object(time, "gmtime", return_value=instant), patch.object(provision, "GREASE_ARCHIVE", checksum):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory ∈ str ← str(temporary)
+            with patch.object(provision, "GREASE_EXECUTABLE", provision.digest(payload)):
+                exercise_profile(directory, False, replies, "")
+                evidence ∈ str ← Path(directory + "/profile/grease.tsv").read_text()
+                check.assertIn("archive_sha256\t" + checksum + "\n", evidence)
+                check.assertIn("artifact\t12192502970\n", evidence)
+                check.assertIn("run_attempt\t2\n", evidence)
+                check.assertNotIn("host-fixtures-only", evidence)
+                check.assertEqual(Path(directory + "/profile/grease-runtime/ysh").read_bytes(), payload)
+                for stage in ["owner-run", "download"]:
+                    request ∈ list[str] ← json.loads(Path(directory + "/provision/grease-" + stage + "/argv.json").read_text())
+                    suffix ∈ str ← "runs/38206821183/attempts/2"
+                    if stage == "download":
+                        suffix ← "artifacts/12192502970/zip"
+                    check.assertEqual(request, ["gh", "api", "/repos/dilapidated-shed/grease/actions/" + suffix])
+                exercise_profile(directory + "/absent", False, [result(b"404", 1)], "12192502970 unavailable at metadata")
+                exercise_profile(directory + "/malformed", False, [result(b"null", 0)], "Missing Grease artifact metadata")
+                invalid ∈ list[object] ← replies.copy()
+                invalid[0] ← FileNotFoundError("missing gh")
+                exercise_profile(directory + "/no-client", False, invalid, "Missing gh command")
+                invalid ← replies.copy()
+                invalid[1] ← result(b"null", 0)
+                exercise_profile(directory + "/no-run", False, invalid, "Missing Grease owner run metadata")
+                invalid ← replies.copy()
+                invalid[3] ← result(b"404", 1)
+                exercise_profile(directory + "/missing", False, invalid, "12192502970 unavailable at download")
+                invalid[3] ← result(data + b"altered", 0)
+                exercise_profile(directory + "/changed", False, invalid, "archive digest mismatch")
+                invalid ← replies.copy()
+                invalid[5] ← result(b"wrong\n", 0)
+                exercise_profile(directory + "/smoke", False, invalid, "smoke output mismatch")
+                invalid ← replies.copy()
+                metadata["expired"] ← True
+                invalid[0] ← result(json.dumps(metadata).encode(), 0)
+                exercise_profile(directory + "/expired", False, invalid, "expired or lacks expiry")
+                check.assertFalse(Path(directory + "/expired/provision/grease-owner-run").exists())
+                check.assertFalse(Path(directory + "/expired/provision/grease-download").exists())
+            exercise_profile(directory + "/bad-executable", False, replies, "executable digest mismatch")
+    print("PASS isolated archive, unavailable metadata and ZIP, changed bytes, output and preflight order")
+
+def source_controls(record ∈ str, payload ∈ bytes) → None:
+    with tempfile.TemporaryDirectory() as temporary:
+        directory ∈ str ← str(temporary)
+        executable ∈ str ← directory + "/runtime"
+        receipt ∈ str ← directory + "/receipt"
+        Path(executable).write_bytes(payload)
+        provision.write(receipt + "/build.tsv", record)
+        for name in ["compile-argv.txt", "linkage.txt", "version.txt"]:
+            provision.write(receipt + "/" + name, "fixture")
+        replies ∈ list[object] ← []
+        sources ∈ dict[str, str] ← provision.SOURCES
+        for owner in sources:
+            replies.append(result(sources[owner].encode(), 0))
+        replies.append(result(b"Implementation: native D translation (partial)\n", 0))
+        replies.append(result(b"rhs-runtime\n", 0))
+        with patch.dict(os.environ, {"RHS_GREASE_EXECUTABLE": executable, "RHS_GREASE_RECEIPT": receipt, "GITHUB_WORKSPACE": directory}):
+            exercise_profile(directory, True, replies, "")
+            check.assertEqual(Path(directory + "/profile/grease.tsv").read_text(), record)
+            check.assertEqual(Path(directory + "/profile/bin/grease").read_bytes(), payload)
+            check.assertFalse(Path(directory + "/provision/grease-metadata").exists())
+            exercise_profile(directory + "/bad-checkout", True, [result(b"wrong", 0)], "Wrong Grease checkout")
+            Path(executable).write_bytes(b"changed")
+            empty ∈ list[object] ← []
+            exercise_profile(directory + "/bad-payload", True, empty, "executable changed")
+    print("PASS isolated source-build selection, checkout, copied payload and preflight order")
 
 def require_rejection(record ∈ str, payload ∈ bytes) → None:
     try:
@@ -22,6 +162,9 @@ def build_controls() → None:
     for name in ["stage_zero", "compiler", "phobos", "executable"]:
         record ← record + name + "_sha256\t" + checksum + "\n"
     provision.verify_build(record, payload)
+    source_controls(record, payload)
+    with check.assertRaisesRegex(ValueError, "Unexpected field"):
+        provision.verify_build(record + "archive_sha256\t" + str(provision.GREASE_ARCHIVE) + "\n", payload)
     require_rejection(record, b"changed")
     require_rejection(record + "invalid\n", payload)
     lines ∈ list[str] ← record.splitlines()
@@ -32,44 +175,42 @@ def build_controls() → None:
     print("PASS source-build metadata and altered payload controls")
 
 def main() → None:
+    with patch.object(sys, "argv", ["provision.pi", "model-runtime", "fixture"]):
+        with patch.object(provision, "acquire_model") as model:
+            provision.main()
+            model.assert_called_once_with("fixture")
     build_controls()
     artifact ∈ dict[str, object] ← {"id": provision.GREASE_ARTIFACT, "expired": False, "expires_at": "2026-10-26T14:08:05Z", "digest": "sha256:" + str(provision.GREASE_ARCHIVE), "name": "grease-alias-diagnostics-" + str(provision.GREASE_SOURCE), "workflow_run": {"id": provision.GREASE_RUN, "head_sha": provision.GREASE_SOURCE, "repository_id": 1335369896}}
-    owner ∈ dict[str, object] ← {"id": provision.GREASE_RUN, "head_sha": provision.GREASE_SOURCE, "status": "completed", "conclusion": "success", "path": ".github/workflows/grease-receipt.yml"}
+    owner ∈ dict[str, object] ← {"id": provision.GREASE_RUN, "run_attempt": 2, "head_sha": provision.GREASE_SOURCE, "status": "completed", "conclusion": "success", "path": ".github/workflows/grease-receipt.yml"}
     inherited ∈ str ← "5651cf97a1b5042f24f14112a7ade9a1518eb0bc"
-    provision.verify_owner(artifact, owner, inherited, "2026-10-19T15:00:00Z")
+    provision.verify_artifact(artifact, "2026-10-19T15:00:00Z")
+    provision.verify_owner_run(owner)
+    archive_controls(artifact, owner, inherited)
+    invalid ∈ dict[str, object] ← artifact.copy()
+    invalid["expired"] ← 0
+    with check.assertRaisesRegex(ValueError, "expired"):
+        provision.verify_artifact(invalid, "2026-10-19T15:00:00Z")
+    invalid ← artifact.copy()
+    invalid["workflow_run"] ← "missing"
+    with check.assertRaisesRegex(ValueError, "run or source mismatch"):
+        provision.verify_artifact(invalid, "2026-10-19T15:00:00Z")
+    later ∈ dict[str, object] ← owner.copy()
+    later["run_attempt"] ← 3
+    with check.assertRaisesRegex(ValueError, "qualification"):
+        provision.verify_owner_run(later)
     cases ∈ list[list[str]] ← [["id", "wrong", "identity mismatch"], ["expired", "yes", "expired"], ["expires_at", "2026-10-19T15:00:00Z", "expired"], ["expires_at", "2026-10-19T05:18:44Z", "expired"], ["expires_at", "", "expired"], ["digest", "sha256:forged", "digest mismatch"], ["name", "unrelated", "name mismatch"], ["workflow_run", "wrong", "run or source mismatch"]]
-    checked ∈ int ← 1
     for case in cases:
         bad ∈ dict[str, object] ← artifact.copy()
         bad[case[0]] ← case[1]
         if case[0] == "workflow_run":
             bad[case[0]] ← {"id": 0}
-        rejected ∈ bool ← False
-        try:
-            provision.verify_owner(bad, owner, inherited, "2026-10-19T15:00:00Z")
-        except ValueError as error:
-            rejected ← case[2] in str(error)
-        if not rejected:
-            raise ValueError("Wrong rejection for " + case[0])
-        checked ← checked + 1
+        with check.assertRaisesRegex(ValueError, case[2]):
+            provision.verify_artifact(bad, "2026-10-19T15:00:00Z")
     for key in ["id", "head_sha", "status", "conclusion", "path"]:
         bad_owner ∈ dict[str, object] ← owner.copy()
         bad_owner[key] ← "forged"
-        rejected ∈ bool ← False
-        try:
-            provision.verify_owner(artifact, bad_owner, inherited, "2026-10-19T15:00:00Z")
-        except ValueError as error:
-            rejected ← "qualification" in str(error)
-        if not rejected:
-            raise ValueError("Owner qualification accepted " + key)
-        checked ← checked + 1
-    rejected ∈ bool ← False
-    try:
-        provision.verify_owner(artifact, owner, "forged", "2026-10-19T15:00:00Z")
-    except ValueError as error:
-        rejected ← "inherited source" in str(error)
-    if not rejected:
-        raise ValueError("Inherited source mismatch accepted")
-    print("PASS", checked + 1, "owner metadata cases; runtime execution not claimed")
+        with check.assertRaisesRegex(ValueError, "qualification"):
+            provision.verify_owner_run(bad_owner)
+    print("PASS artifact and owner run metadata controls, runtime execution not claimed")
 
 main()
