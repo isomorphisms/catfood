@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-0bba8a2bb2b0-github-x86_64-artifact
+repository	isomorphisms/catfood
+branch	repair/android-upgrade-receipts
+pr	-
+trigger_commit	0bba8a2bb2b076bb094e3962b02c055ae1f722c6
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	github-x86_64-artifact
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit 0bba8a2bb2b076bb094e3962b02c055ae1f722c6 on github-x86_64-artifact; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	artifact
+acceptance_action	validate exact published artifact identity, hash, metadata, extraction, and install contract
+state	pending
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	android-artifact-and-device
+superseded_by	-
+follow_policy	exact
