@@ -30,6 +30,9 @@ to its independently supplied digest. Keep these with the release. Never
 derive the approved digest from the installed receipt. A fresh installation
 or retry of the current version needs only its own approval.
 
+An intervening approval can change unrelated entries. The previous package
+and its dependency and device requirements must still match the receipt.
+
 The installer checks the old archive, installed files, launchers, dependencies
 and observed device against the previous approval before switching commands.
 It accepts the current installer and the reviewed v4 procedures from

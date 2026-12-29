@@ -62,8 +62,12 @@ validate_predecessor() (
     catfood_android_package_allowed "$old_package" "$target" || exit 1
     old_policy=${CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS:-$approved_obligations}
     old_digest=${CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256:-$approved_obligations_sha256}
+    # An unrelated release may have left this package and receipt intact.
+    # Authenticate the supplied policy, then require the exact per-package
+    # binding (including dependencies and restrictions) in the old receipt.
     [ -f "$old_policy" ] && [ "$(cf_hash "$old_policy")" = "$old_digest" ] &&
-        [ "$(cf_field "$old_receipt" approved_material_sha256)" = "$old_digest" ] || {
+        old_binding=$(sh "$root/android/obligations.sh" package-sha "$old_policy" "$old_package") &&
+        [ "$(cf_field "$old_receipt" package_obligation_sha256)" = "$old_binding" ] || {
         printf '%s\n' 'upgrade requires the previous independently approved obligations and digest' >&2
         exit 1
     }

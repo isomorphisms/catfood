@@ -230,11 +230,26 @@ test_package_upgrade() (
     candidate_root=$root
     root=$previous_root
     release_fixture original "$first"
+    cp "$CATFOOD_ANDROID_PACKAGES" "$tmp/original-packages"
     sh "$root/android/install.sh" > "$tmp/first.out"
     root=$candidate_root
     test "$("$sample")" = original
     original_receipt=$(sha256sum "$receipt" | awk '{print $1}')
     cp "$receipt" "$tmp/previous-receipt"
+    # An intermediate approval changes an unrelated host entry. The installed
+    # package keeps its old receipt, and the latest prior approval must work.
+    if [ "$1" = c67 ]; then
+        root=$previous_root
+        sed 's/known-bad-experimental-backend/reviewed-host-note/' "$fixture_delivery" |
+            sed "s/package:app-phone	gap:not-published/$columns/" > "$CATFOOD_ANDROID_DELIVERY"
+        export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$tmp/intermediate.tsv"
+        sh "$root/android/obligations.sh" build "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS"
+        CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=$(sha256sum "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS" | awk '{print $1}')
+        test "$CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256" != "$(sha256sum "$tmp/$1-original.tsv" | awk '{print $1}')"
+        sh "$root/android/install.sh" > "$tmp/intermediate.out"
+        cmp "$tmp/previous-receipt" "$receipt"
+        root=$candidate_root
+    fi
     export CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS"
     export CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256"
     release_fixture replacement "$second"
@@ -253,6 +268,19 @@ test_package_upgrade() (
     if CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256" \
         sh "$root/android/install.sh" > "$tmp/wrong-previous.out" 2>&1; then
         printf '%s\n' 'incorrect predecessor policy was accepted' >&2; exit 1
+    fi
+    # The previous archive can match while its approved runtime differs.
+    # Keep the archive identical and supply a real, but inapplicable, policy.
+    if [ "$1" = tablet ]; then
+        sed 's/catfood-runtime	-	-$/catfood-runtime	command:tar	-/' "$tmp/original-packages" > "$tmp/different-runtime"
+        CATFOOD_ANDROID_PACKAGES="$tmp/different-runtime" \
+            sh "$root/android/obligations.sh" build "$tmp/different-policy"
+        different_sha=$(sha256sum "$tmp/different-policy" | awk '{print $1}')
+        if CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS="$tmp/different-policy" \
+           CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256="$different_sha" \
+           sh "$root/android/install.sh" > "$tmp/runtime-drift.out" 2>&1; then
+            printf '%s\n' 'changed runtime binding was accepted' >&2; exit 1
+        fi
     fi
     if CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256" \
         sh "$root/android/install.sh" > "$tmp/wrong-next.out" 2>&1; then
