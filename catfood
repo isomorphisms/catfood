@@ -582,6 +582,8 @@ case ${1:-} in
         ;;
     check-maintained-android)
         [ "$#" -eq 5 ] || { usage >&2; exit 2; }
+        # Grease's Python 2 runtime paths do not belong to the Ithon host.
+        unset PYTHONPATH PYTHONHOME
         exec "${ITHON:-ithon}" "$root/android/check-maintained.pi" "$root" "$2" "$3" "$4" "$5"
         ;;
     plan-android-build)
