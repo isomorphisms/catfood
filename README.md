@@ -85,6 +85,10 @@ cd /opt/catfood
 
 The cloud path installs its declared console/build dependencies, installs released native YSH when needed, feeds the repository inventory, builds the current host tools **without defaulting to the legacy Grease Python 2 interpreter**, exposes available commands, and runs `catfood-doctor` before returning success. If no native Grease from the pinned fork is available, the doctor remains red; a Python-2-free native Grease host producer is separate pending work, not a silent upstream-YSH substitution.
 
+**Grease host adoption is BLOCKED.** There are no reviewed entries in `ci/grease-native-accepted.tsv`. A supplied ELF and its caller-provided hash alone cannot qualify it. Before admitting a row, independently audit the actual compiler inputs and static and dynamic dependencies, including transitive libraries, against the no-C++ requirement in [#131](https://github.com/isomorphisms/catfood/issues/131). Retain the recipe, complete declared materials and independently observed input trace under `ci/grease-native/<elf-sha256>/` as `recipe`, `materials` and `trace`. Normalize both input lists to the same sorted paths and byte hashes before review. An incomplete or unattributable trace blocks admission.
+
+The adopter checks the reviewed row (policy `no-cxx`), matching material and trace hashes, evidence files, host architecture, checkout revisions and engine bytes before its first invocation. It checks those inputs again before linking or running the installed command through the doctor. Supply `CATFOOD_GREASE_NATIVE` (absolute path), `CATFOOD_GREASE_NATIVE_SHA256`, `CATFOOD_GREASE_NATIVE_GREASE_SHA` and `CATFOOD_GREASE_NATIVE_SOURCE_SHA` only for an admitted candidate. The local receipt still marks independent acceptance `NOT_VERIFIED`. Synthetic tests populate an isolated index using C fixtures only.
+
 Packaged support runtimes are established before the core source builds. Lua is deliberately acquired from the target package manager rather than becoming another Cat Food-maintained compiler stage.
 
 The core host build currently exercises the repositories that need a real build before they are useful:
