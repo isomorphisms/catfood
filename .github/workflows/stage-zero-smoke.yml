@@ -4,6 +4,17 @@ on:
   pull_request:
 
 jobs:
+  companion-plan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify independent tablet application planning (synthetic)
+        shell: sh
+        run: sh tests/android-companion-plan.sh
+
   stage-zero:
     runs-on: ubuntu-latest
     steps:
@@ -42,9 +53,6 @@ jobs:
       - name: Verify named target profiles
         shell: sh
         run: sh tests/targets.sh
-      - name: Verify independent tablet application planning (synthetic)
-        shell: sh
-        run: sh tests/android-companion-plan.sh
       - name: Verify whole-inventory Android delivery contracts
         shell: sh
         run: sh tests/android-delivery.sh
