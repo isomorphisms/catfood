@@ -123,10 +123,14 @@ link_shell() {
     link=$workspace/bin/$name
 
     if test "$grease_legacy" != 1 && test -L "$link"; then
-        shell_target=$(readlink "$link" 2>/dev/null || true)
+        shell_target=$(readlink -f -- "$link" 2>/dev/null || true)
         case "$shell_target" in
             "$workspace/oils/bin/osh" | "$workspace/oils/osh" | \
             "$workspace/oils/bin/ysh" | "$workspace/oils/ysh" | \
+            "$workspace/grease/bin/ysh" | "$workspace/grease/ysh" | \
+            "$workspace/.build/grease/bin/grease" | \
+            "$workspace/grease/_bin/cxx-sh/ysh" | \
+            "$workspace/grease/source/_bin/cxx-sh/ysh" | \
             "$workspace/grease/source/bin/ysh")
                 # Detach only the known Cat Food-managed reference launcher.
                 if ! rm -f "$link"; then failures=1; return 0; fi
@@ -319,11 +323,13 @@ install_command_links() {
         # Keep the actual interpreter and arbitrary user files untouched.
         grease_link=$workspace/bin/grease
         if test -L "$grease_link"; then
-            old_target=$(readlink "$grease_link" 2>/dev/null || true)
+            old_target=$(readlink -f -- "$grease_link" 2>/dev/null || readlink "$grease_link" 2>/dev/null || true)
             case "$old_target" in
                 "$workspace/.build/grease/bin/grease" | \
                 "$workspace/grease/bin/ysh" | \
                 "$workspace/grease/ysh" | \
+                "$workspace/grease/_bin/cxx-sh/ysh" | \
+                "$workspace/grease/source/_bin/cxx-sh/ysh" | \
                 "$workspace/grease/source/bin/ysh")
                     if ! rm -f "$grease_link"; then
                         failures=1
@@ -333,11 +339,14 @@ install_command_links() {
             esac
         fi
 
-        # Neither source/bin/ysh nor the Python 2 launcher is a native
-        # Grease artifact. Do not silently substitute installed Oils YSH.
-        link_first grease \
-            "$workspace/grease/_bin/cxx-sh/ysh" \
-            "$workspace/grease/source/_bin/cxx-sh/ysh"
+        # Only the separate adopter can establish a reviewed producer. Its
+        # absence must leave the runtime missing, even with a warm build tree.
+        if test -f "$root/install-grease-native.sh" &&
+           test -x "$workspace/.build/grease-native/bin/grease" &&
+           CATFOOD_ROOT="$workspace" CATFOOD_BUILD_ROOT="$workspace/.build" \
+               sh "$root/install-grease-native.sh" --check-installed; then
+            link_first grease "$workspace/.build/grease-native/bin/grease"
+        fi
     fi
 
     install_gopeed_command

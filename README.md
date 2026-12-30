@@ -89,7 +89,7 @@ Packaged support runtimes are established before the core source builds. Lua is 
 
 The core host build currently exercises the repositories that need a real build before they are useful:
 
-- Grease's Oils-derived **source-development interpreter** still uses vendored Python 2. It is **disabled in ordinary Cat Food builds**. An explicitly requested legacy developer build uses `CATFOOD_GREASE_LEGACY_PYTHON2=1`; this does not qualify a Python-2-free native Grease. The stage-one shell is the independently installed native YSH. Cat Food links only a Grease-specific native executable by default, when one already exists under the Grease checkout; if none exists, the workbench doctor reports that Grease remains missing rather than silently calling upstream YSH Grease.
+- Grease's Oils-derived **source-development interpreter** still uses vendored Python 2. It is **disabled in ordinary Cat Food builds**. An explicitly requested legacy developer build uses `CATFOOD_GREASE_LEGACY_PYTHON2=1`; this does not qualify a Python-2-free native Grease. A checkout’s C++ YSH is ineligible for the Grease command. Until a qualified producer supplies Grease, the workbench doctor reports it missing. Separately installed stage-one Oils and Android builds still require their own implementation audits.
 - Idriç runs its checked-in `./edric all` bootstrap and focused handoff tests.
 - Idric-Net builds and installs its `idric_net` package into the current Idriç prefix before dependent host clients such as ICU are built.
 - Fieldmouse builds with Idriç, runs an interpreter smoke test, and rebuilds when Fieldmouse or Idriç changes.

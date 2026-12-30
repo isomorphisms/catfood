@@ -53,7 +53,7 @@ done
 
 if [ "${CATFOOD_GREASE_LEGACY_PYTHON2:-0}" != 1 ] &&
    [ ! -x "$workspace/bin/grease" ]; then
-    printf '%s\n' 'Grease native host executable is missing; Python 2 source bootstrap is disabled. Native Grease qualification remains required; use CATFOOD_GREASE_LEGACY_PYTHON2=1 only for explicit legacy development.' >&2
+    printf '%s\n' 'BLOCKED: Grease native host executable is missing; Python 2 source bootstrap is disabled. Native Grease qualification remains required; use CATFOOD_GREASE_LEGACY_PYTHON2=1 only for explicit legacy development.' >&2
 fi
 
 if [ -x "$workspace/bin/osh" ] && ! "$workspace/bin/osh" -c 'echo' >/dev/null 2>&1; then
@@ -75,10 +75,24 @@ if [ -x "$workspace/bin/luac" ] && ! "$workspace/bin/luac" -v >/dev/null 2>&1; t
     printf '%-22s compiler command not runnable\n' luac >&2
     failures=1
 fi
+grease_ready=0
 if [ -x "$workspace/bin/grease" ]; then
-    output=$("$workspace/bin/grease" -c 'var answer = 6 * 7; write -- "grease=$answer"' 2>/dev/null || true)
-    if [ "$output" != grease=42 ]; then
-        printf '%-22s source interpreter smoke failed\n' grease >&2
+    if [ "${CATFOOD_GREASE_LEGACY_PYTHON2:-0}" = 1 ]; then
+        grease_ready=1
+    elif [ -f "$root/install-grease-native.sh" ] &&
+         [ "$(readlink -f -- "$workspace/bin/grease" 2>/dev/null)" = \
+           "$(readlink -f -- "${CATFOOD_BUILD_ROOT:-$workspace/.build}/grease-native/bin/grease" 2>/dev/null)" ] &&
+         CATFOOD_ROOT="$workspace" sh "$root/install-grease-native.sh" --check-installed; then
+        grease_ready=1
+    else
+        printf '%s\n' 'BLOCKED: Grease does not have a reviewed non-C++ producer' >&2
+        failures=1
+    fi
+fi
+if [ "$grease_ready" = 1 ]; then
+    if ! output=$("$workspace/bin/grease" -c 'var answer = 6 * 7; write -- "grease=$answer"' 2>/dev/null) ||
+       [ "$output" != grease=42 ]; then
+        printf '%-22s Grease arithmetic smoke failed\n' grease >&2
         failures=1
     fi
 fi

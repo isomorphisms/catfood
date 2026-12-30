@@ -34,15 +34,16 @@ if [ "${CATFOOD_BUILD_TOOLS:-1}" != 0 ]; then
 
     # Run the linking control script under the established native stage-one
     # shell. Do not accidentally execute a previous Python 2 Grease launcher.
-    if [ -x "$workspace/bin/ysh" ] && \
+    shell_target=$(readlink -f -- "$workspace/bin/ysh" 2>/dev/null || true)
+    case "$shell_target" in
+        '' | */grease/source/bin/ysh | */grease/bin/ysh | */grease/ysh | \
+        */.build/grease/bin/grease | */grease/_bin/cxx-*/ysh | \
+        */grease/source/_bin/cxx-*/ysh | */oils/bin/ysh | */oils/ysh)
+            shell_target= ;;
+    esac
+    if [ -n "$shell_target" ] && [ -x "$workspace/bin/ysh" ] && \
        "$workspace/bin/ysh" -c 'echo' >/dev/null 2>&1; then
         grease_runner=$workspace/bin/ysh
-    elif [ -x "$workspace/grease/source/_bin/cxx-sh/ysh" ] && \
-         "$workspace/grease/source/_bin/cxx-sh/ysh" -c 'echo' >/dev/null 2>&1; then
-        grease_runner=$workspace/grease/source/_bin/cxx-sh/ysh
-    elif [ -x "$workspace/grease/_bin/cxx-sh/ysh" ] && \
-         "$workspace/grease/_bin/cxx-sh/ysh" -c 'echo' >/dev/null 2>&1; then
-        grease_runner=$workspace/grease/_bin/cxx-sh/ysh
     elif [ "${CATFOOD_GREASE_LEGACY_PYTHON2:-0}" = 1 ] && \
          [ -x "$workspace/bin/grease" ] && \
          "$workspace/bin/grease" -c 'echo' >/dev/null 2>&1; then
