@@ -42,6 +42,9 @@ compiler=$(awk -F '\t' '$1 == "READY" {print $3}' "$tmp/receipt")
 [ -x "$compiler" ]
 package=$(dirname "$(dirname "$compiler")")
 identity=$(stat -c '%d:%i' "$compiler")
+reject 'digest mismatch' "$root/catfood" workspace-idric install "$workspace" "$tmp/bad.tar.gz"
+reject 'supplied archive missing' "$root/catfood" workspace-idric install "$workspace" "$tmp/absent.tar.gz"
+"$root/catfood" workspace-idric install "$workspace" "$archive" | cmp "$tmp/receipt" -
 "$root/catfood" workspace-idric install "$workspace" > "$tmp/second"
 cmp "$tmp/receipt" "$tmp/second"
 [ "$(stat -c '%d:%i' "$compiler")" = "$identity" ]
