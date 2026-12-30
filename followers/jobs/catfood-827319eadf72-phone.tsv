@@ -15,9 +15,9 @@ required	yes
 action	follower target for Cat Food commit 827319eadf72d8cc24c65a164c8f5d4109457f42 on phone; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	physical-device
 acceptance_action	./catfood && sh android/check.sh gaps phone
-state	pending
+state	blocked
 last_attempt_commit	-
-blocker	-
+blocker	No authenticated MIRO A1 available for this revision. Historical device evidence stays with its original revision.
 evidence	-
 depends_on	-
 reason	shared-portable
