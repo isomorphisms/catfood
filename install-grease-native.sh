@@ -18,9 +18,35 @@ declared_grease=${CATFOOD_GREASE_NATIVE_GREASE_SHA:-}
 declared_source=${CATFOOD_GREASE_NATIVE_SOURCE_SHA:-}
 
 [ -e "$checkout/.git" ] || fail "missing verified Grease checkout at $checkout"
-for command_name in git sha256sum od tr awk; do
+for command_name in git sha256sum od tr awk cmp readlink; do
     command -v "$command_name" >/dev/null 2>&1 || fail "missing host verifier: $command_name"
 done
+
+render_wrapper() {
+    cat <<'EOF_WRAPPER'
+#!/bin/sh
+# Resolve the public symlink before selecting the reviewed sibling engine.
+self=$(readlink -f -- "$0") || exit 126
+exec "${self%/*}/ysh" "$@"
+EOF_WRAPPER
+}
+
+installed=$build_root/grease-native
+case $#:${1:-} in
+    0:) ;;
+    1:--check-installed)
+        receipt=$installed/receipt.tsv
+        [ -f "$receipt" ] && [ -x "$installed/bin/grease" ] ||
+            fail 'BLOCKED: no installed Grease receipt or launcher'
+        render_wrapper | cmp -s - "$installed/bin/grease" ||
+            fail 'BLOCKED: installed Grease launcher differs from the reviewed wrapper'
+        candidate=$installed/bin/ysh
+        expected_digest=$(awk -F '\t' '$1 == "sha256" { print $2 }' "$receipt")
+        declared_grease=$(awk -F '\t' '$1 == "grease_revision" { print $2 }' "$receipt")
+        declared_source=$(awk -F '\t' '$1 == "source_revision" { print $2 }' "$receipt")
+        ;;
+    *) fail 'expected no arguments or --check-installed' ;;
+esac
 
 [ -n "$candidate" ] && [ -n "$expected_digest" ] &&
 [ -n "$declared_grease" ] && [ -n "$declared_source" ] ||
@@ -60,6 +86,34 @@ esac
 actual_digest=$(sha256sum "$candidate" | awk '{print $1}')
 [ "$actual_digest" = "$expected_digest" ] || fail "compiled engine digest mismatch: $actual_digest"
 
+# The caller supplies bytes and revisions. Only a reviewed in-tree record
+# can admit that tuple. Empty records deliberately leave production blocked.
+catalog=$root/ci/grease-native-accepted.tsv
+[ -f "$catalog" ] || fail 'BLOCKED: missing reviewed producer index'
+record=$(awk -F '\t' -v digest="$actual_digest" -v grease="$actual_grease" \
+    -v source="$actual_source" -v arch="$(uname -m)" '
+    $1 == digest && $2 == grease && $3 == source && $4 == arch {
+        if (NF != 8 || $5 != "no-cxx" || $7 != $8) exit 1
+        for (i = 6; i <= 8; i++)
+            if (length($i) != 64 || $i ~ /[^0-9a-f]/) exit 1
+        print $6, $7, $8
+        count++
+    }
+    END { if (count != 1) exit 1 }
+' "$catalog") || fail 'BLOCKED: no unique reviewed non-C++ producer with matching input trace'
+evidence=$root/ci/grease-native/$actual_digest
+check_record() {
+    for part in recipe materials trace; do
+        [ -s "$evidence/$part" ] || fail "BLOCKED: missing producer $part"
+        computed=$(sha256sum < "$evidence/$part") || fail "cannot read producer $part"
+        [ "${computed%% *}" = "$1" ] || fail "BLOCKED: changed producer $part"
+        shift
+    done
+}
+# Exactly three lowercase hex digests, validated above.
+check_record $record
+if [ "${1:-}" = --check-installed ]; then exit 0; fi
+
 expected=grease=42
 output=$("$candidate" -c 'var answer = 6 * 7; write -- "grease=$answer"') || fail 'compiled Grease arithmetic smoke failed'
 [ "$output" = "$expected" ] || fail "compiled Grease arithmetic output mismatch: $output"
@@ -76,18 +130,15 @@ cp "$candidate" "$staging/bin/ysh"
 chmod 0755 "$staging/bin/ysh"
 [ "$(sha256sum "$staging/bin/ysh" | awk '{print $1}')" = "$expected_digest" ] ||
     fail 'compiled engine changed during copy'
-cat > "$staging/bin/grease" <<'EOF_WRAPPER'
-#!/bin/sh
-# Cat Food compiled Grease runtime; does not execute the Python source launcher.
-self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-exec "$self_dir/ysh" "$@"
-EOF_WRAPPER
+render_wrapper > "$staging/bin/grease"
 chmod 0755 "$staging/bin/grease"
 
-[ "$("$staging/bin/grease" -c 'var answer = 6 * 7; write -- "grease=$answer"')" = "$expected" ] ||
+staged_output=$("$staging/bin/grease" -c 'var answer = 6 * 7; write -- "grease=$answer"') ||
     fail 'staged compiled Grease wrapper failed'
-[ "$("$staging/bin/grease" "$root/tests/fixtures/grease-alias.ysh")" = "$alias_expected" ] ||
+[ "$staged_output" = "$expected" ] || fail 'staged compiled Grease output mismatch'
+staged_alias=$("$staging/bin/grease" "$root/tests/fixtures/grease-alias.ysh") ||
     fail 'staged compiled Grease alias fixture failed'
+[ "$staged_alias" = "$alias_expected" ] || fail 'staged compiled Grease alias mismatch'
 
 {
     printf 'format\tcatfood-grease-native-v1\n'
@@ -104,7 +155,6 @@ chmod 0755 "$staging/bin/grease"
 
 # Never overwrite a previous native installation before candidate validation.
 # Retain the prior bytes until installation has passed all semantic fixtures.
-installed=$build_root/grease-native
 if [ -e "$installed" ]; then
     previous=$build_root/.grease-native.previous.$$
     [ ! -e "$previous" ] || fail 'refusing to overwrite an existing backup path'
@@ -118,4 +168,4 @@ else
     mv "$staging" "$installed" || fail 'failed to activate verified native Grease'
 fi
 trap - EXIT HUP INT TERM
-printf 'Cat Food compiled Grease qualified for host use: %s\n' "$installed/bin/grease"
+printf 'Cat Food compiled Grease staged from reviewed inputs: %s\n' "$installed/bin/grease"

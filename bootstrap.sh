@@ -55,10 +55,12 @@ runnable_ysh() {
     # An existing stage-one shell link may be left over from a Python 2
     # source build. Reject the known reference-interpreter paths by default,
     # including links through the stable workbench bin directory.
-    resolved=$(readlink "$candidate" 2>/dev/null || printf '%s\n' "$candidate")
+    resolved=$(readlink -f -- "$candidate" 2>/dev/null) || return 1
     if [ "${CATFOOD_GREASE_LEGACY_PYTHON2:-0}" != 1 ]; then
         case "$resolved" in
-            */grease/source/bin/ysh | */grease/bin/ysh | \
+            */grease/source/bin/ysh | */grease/bin/ysh | */grease/ysh | \
+            */.build/grease/bin/grease | */grease/_bin/cxx-*/ysh | \
+            */grease/source/_bin/cxx-*/ysh | \
             */oils/bin/ysh | */oils/ysh)
                 return 1
                 ;;
@@ -87,13 +89,6 @@ choose_shell() {
         printf '%s\n' "$system_ysh"
         return 0
     fi
-
-    for native in "$grease/source/_bin/cxx-sh/ysh" "$grease/_bin/cxx-sh/ysh"; do
-        if runnable_ysh "$native"; then
-            printf '%s\n' "$native"
-            return 0
-        fi
-    done
 
     if [ "${CATFOOD_GREASE_LEGACY_PYTHON2:-0}" = 1 ] &&
        runnable_ysh "$grease/source/bin/ysh"; then

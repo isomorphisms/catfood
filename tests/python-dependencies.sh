@@ -74,6 +74,15 @@ test ! -L "$host/bin/grease"
 test -x "$host/.build/grease/bin/grease"
 ! grep -Fx legacy-run "$log" >/dev/null
 
+# A prior ad hoc install does not grant producer approval on a later feed.
+mkdir -p "$host/.build/grease-native/bin"
+cp "$host/.build/grease/bin/grease" "$host/.build/grease-native/bin/grease"
+CATFOOD_ROOT="$host" CATFOOD_TEST_LOG="$log" PATH="$fakebin:$PATH" \
+    sh "$root/update-tools.ysh" "$host" 1 "$tmp/empty.tsv" 1 0 >/dev/null 2>&1
+test ! -L "$host/bin/grease"
+if grep -Fx legacy-run "$log" >/dev/null; then exit 1; fi
+rm "$host/.build/grease-native/bin/grease"
+
 # Explicit opt-in restores only the legacy-development link.
 CATFOOD_ROOT="$host" PATH="$fakebin:$PATH" \
     sh "$root/update-tools.ysh" "$host" 1 "$tmp/empty.tsv" 1 1 >/dev/null
@@ -116,8 +125,10 @@ printf '%s\n' legacy-ysh-run >> "$CATFOOD_TEST_LOG"
 exec sh "$@"
 EOF_SOURCE_YSH
 chmod +x "$stagebin/git" "$host/grease/source/bin/ysh"
-ln -s "$host/grease/source/bin/ysh" "$stagebin/ysh"
-ln -s "$host/grease/source/bin/ysh" "$host/bin/ysh"
+# Resolve relative and indirect links before probing either shell path.
+ln -s "$host/grease/source/bin/ysh" "$stagebin/intermediate"
+ln -s intermediate "$stagebin/ysh"
+ln -s "$stagebin/intermediate" "$host/bin/ysh"
 : > "$log"
 CATFOOD_ROOT="$host" CATFOOD_MANIFEST="$tmp/empty.tsv" \
     CATFOOD_TEST_LOG="$log" CATFOOD_YSH= \
@@ -135,14 +146,21 @@ CATFOOD_ROOT="$host" CATFOOD_MANIFEST="$tmp/empty.tsv" \
 grep -Fx legacy-ysh-run "$log" >/dev/null
 : > "$log"
 
-# A Grease-native candidate can be linked without the legacy interpreter.
+# An old checkout build must never qualify as a native Grease producer.
 mkdir -p "$host/grease/source/_bin/cxx-sh"
 cat > "$host/grease/source/_bin/cxx-sh/ysh" <<'EOF_NATIVE'
 #!/bin/sh
+printf '%s\n' cxx-run >> "$CATFOOD_TEST_LOG"
 exit 0
 EOF_NATIVE
 chmod +x "$host/grease/source/_bin/cxx-sh/ysh"
-CATFOOD_ROOT="$host" PATH="$fakebin:$PATH" \
+ln -s "$host/grease/source/_bin/cxx-sh/ysh" "$host/bin/grease"
+CATFOOD_ROOT="$host" CATFOOD_MANIFEST="$tmp/empty.tsv" \
+    CATFOOD_TEST_LOG="$log" CATFOOD_YSH= \
+    CATFOOD_GREASE_LEGACY_PYTHON2=0 PATH="$stagebin:$PATH" \
+    sh "$stage/bootstrap.sh" > "$tmp/bootstrap-cxx.out"
+grep -F 'no runnable YSH yet' "$tmp/bootstrap-cxx.out" >/dev/null
+CATFOOD_ROOT="$host" CATFOOD_TEST_LOG="$log" PATH="$fakebin:$PATH" \
     sh "$root/update-tools.ysh" "$host" 1 "$tmp/empty.tsv" 1 0 >/dev/null
 # Checkout names alone do not qualify an ELF producer; reject this fake shell.
 test ! -L "$host/bin/grease"
@@ -161,6 +179,21 @@ for helper in bootstrap.sh activate.sh build-tools.sh doctor.sh update-tools.ysh
 printf '%s\n' "control:$(basename "$0")" >> "$CATFOOD_TEST_LOG"
 EOF_HELPER
 done
+for excluded in "$stagebin/intermediate" "$host/grease/source/_bin/cxx-sh/ysh"; do
+    ln -s "$excluded" "$host/bin/ysh"
+    if CATFOOD_ROOT="$host" CATFOOD_TEST_LOG="$log" CATFOOD_NO_PROFILE=1 \
+        CATFOOD_GREASE_LEGACY_PYTHON2=0 CATFOOD_PREFIX="$tmp/prefix" \
+        sh "$control/refresh.sh" > "$tmp/refresh-failure.out" 2>&1; then
+        printf 'refresh accepted excluded runner %s\n' "$excluded" >&2
+        exit 1
+    fi
+    grep -F 'no runnable native stage-one shell' "$tmp/refresh-failure.out" >/dev/null
+    rm "$host/bin/ysh"
+done
+if grep -Ex 'legacy-ysh-run|cxx-run' "$log" >/dev/null; then
+    printf '%s\n' 'an excluded checkout shell ran' >&2
+    exit 1
+fi
 cat > "$host/bin/ysh" <<'EOF_YSH'
 #!/bin/sh
 [ "${1:-}" = -c ] && exit 0
