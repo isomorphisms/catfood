@@ -1,0 +1,122 @@
+"""Exercise the public maintained entrypoints with two real NDK ELF architectures."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+from builtins import RuntimeError, str
+
+def require(ok ∈ bool, message ∈ str) → None:
+    if not ok:
+        raise RuntimeError(message)
+
+def run(args ∈ list[str], rejection ∈ str) → bytes:
+    command ∈ list[str] ← ["./catfood"]
+    command.extend(args)
+    result ∈ object ← subprocess.run(command, capture_output=True)
+    errors ∈ str ← result.stderr.decode()
+    status ∈ int ← result.returncode
+    output ∈ bytes ← result.stdout
+    if rejection:
+        require(status!=0 and errors.__contains__(rejection) and output==b"", "expected rejection "+rejection+", got "+errors)
+    else:
+        require(status==0, errors)
+    return output
+
+def digest(path ∈ Path) → str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def contract(path ∈ Path, name ∈ str, support ∈ str) → None:
+    repo ← "isomorphismes/crystal"
+    package ← "org.isomorphisms.crystal."+name
+    label ← "Crystal "+name
+    sdk ← "21"
+    if name=="flower":
+        repo ← "isomorphismes/flower"
+        package ← "org.isomorphisms.flower"
+        label ← "Flower"
+        sdk ← "24"
+    lines ∈ list[str] ← ["schema\tcatfood-android-application-v1","repository\t"+repo,"package_id\t"+package,
+                         "launcher_label\t"+label,"min_sdk\t"+sdk,"packaging\tshared",
+                         "armeabi-v7a\tsupported","arm64-v8a\t"+support]
+    joined ∈ str ← "\n".join(lines)
+    path.write_text(joined+"\n")
+
+def library(work ∈ Path, triple ∈ str) → Path:
+    # Use copies of vendor ELF stubs solely as native payload fixtures.
+    ndk ∈ Path ← Path(os.environ.get("ANDROID_NDK_HOME")).joinpath("toolchains/llvm/prebuilt/linux-x86_64")
+    original ∈ Path ← ndk.joinpath("sysroot/usr/lib",triple,"21/liblog.so")
+    result ∈ Path ← work.joinpath(triple+".so")
+    subprocess.run([str(ndk.joinpath("bin/llvm-strip")),"--strip-all","-o",str(result),str(original)],check=True)
+    return result
+
+def archive(path ∈ Path, abi ∈ str, elf ∈ Path) → None:
+    with zipfile.ZipFile(path,"w") as apk:
+        apk.write(elf,"lib/"+abi+"/libfixture.so")
+
+def exercise(work ∈ Path) → None:
+    source ← "1111111111111111111111111111111111111111"
+    app ∈ Path ← work.joinpath("app.tsv")
+    plan ∈ Path ← work.joinpath("plan.tsv")
+    mapping ∈ Path ← work.joinpath("apk-map.tsv")
+    request ∈ list[str] ← ["plan-maintained-android",str(app),source]
+    check ∈ list[str] ← ["check-maintained-android",str(app),source,str(plan),str(mapping)]
+    for name in ["halite","quartz","bismuth","pyrite","flower"]:
+        contract(app,name,"supported")
+        generated ∈ bytes ← run(request,"")
+        require(generated==run(["plan-android-build",str(app),"phone",source],""),"plan replay changed")
+        text ∈ str ← generated.decode()
+        require(text.endswith("phone\tMIRO_A1\tarmeabi-v7a\trequired\tnot_run\nc67\tMIRO_C67\tarm64-v8a\trequired\tnot_run\n"), "phone pair or ABI changed")
+        require(text.__contains__("packaging\tsplit\nartifact_kind\tdevice-specific\n"),"unexpected universal artifact")
+        plan.write_bytes(generated)
+    a1 ∈ Path ← work.joinpath("A1 input.apk")
+    c67 ∈ Path ← work.joinpath("C67.apk")
+    arm ∈ Path ← library(work,"arm-linux-androideabi")
+    arm64 ∈ Path ← library(work,"aarch64-linux-android")
+    archive(a1,"armeabi-v7a",arm)
+    archive(c67,"arm64-v8a",arm64)
+    header ← "target\tapk\n"
+    a1_path ∈ str ← str(a1)
+    c67_path ∈ str ← str(c67)
+    phone ← "phone\t"+a1_path+"\n"
+    paired ← "c67\t"+c67_path+"\n"
+    mapping.write_text(header+paired+phone)
+    report ∈ bytes ← run(check,"")
+    expected ← "schema\tcatfood-android-native-coverage-v1\nplan_sha256\t"+digest(plan)+"\ntarget\tabi\tapk_sha256\nphone\tarmeabi-v7a\t"+digest(a1)+"\nc67\tarm64-v8a\t"+digest(c67)+"\n"
+    expected_bytes ∈ bytes ← expected.encode()
+    require(report==expected_bytes,"coverage must bind both files and the plan")
+    mapping.write_text(header+paired)
+    run(check,"missing required APK for phone")
+    plan.write_bytes(run(["plan-android-build",str(app),"c67",source],""))
+    run(check,"plan differs")
+    mapping.write_text(header+phone)
+    plan.write_bytes(run(request,""))
+    run(check,"missing required APK for c67")
+    mapping.write_text(header+phone+phone+paired)
+    run(check,"duplicate APK target")
+    mapping.write_text(header+phone+paired+"tablet\t"+c67_path+"\n")
+    run(check,"unexpected APK target")
+    mapping.write_text(header+phone+"c67\t"+a1_path+"\n")
+    run(check,"unexpected or duplicate native library")
+    mapping.write_text(header+phone+paired)
+    archive(c67,"arm64-v8a",arm)
+    run(check,"native ELF architecture mismatch")
+    with zipfile.ZipFile(c67,"w") as apk:
+        apk.writestr("assets/text","empty")
+    run(check,"no native library")
+    archive(c67,"arm64-v8a",arm64)
+    contract(app,"flower","unknown")
+    run(check,"plan differs")
+    plan.write_bytes(run(request,""))
+    run(check,"c67 compatibility is blocked")
+    contract(app,"flower","incompatible")
+    plan.write_bytes(run(request,""))
+    run(check,"unexpected APK target c67")
+    mapping.write_text(header+phone)
+    partial ∈ str ← run(check,"").decode()
+    require(partial.endswith("phone\tarmeabi-v7a\t"+digest(a1)+"\n"),"incompatible C67 became required")
+
+with tempfile.TemporaryDirectory() as directory:
+    exercise(Path(directory))
+print("PASS maintained Android plan and native coverage controls (unsigned NDK fixtures)")

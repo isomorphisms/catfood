@@ -1,0 +1,90 @@
+"""Replay the maintained split plan before handing the same files to AICI."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import zipfile
+from builtins import OSError, SystemExit, ValueError, dict, len, str
+
+def require(ok ∈ bool, message ∈ str) → None:
+    if not ok:
+        raise ValueError(message)
+
+def obligations(plan ∈ bytes) → dict[str, str]:
+    lines ∈ list[str] ← plan.decode().splitlines()
+    header ← "target\tdevice\tabi\tobligation\tacceptance"
+    require("requested_target\tphone" in lines and "artifact_kind\tdevice-specific" in lines and "packaging\tsplit" in lines, "expected the primary phone split plan")
+    start ∈ int ← lines.index(header)
+    targets ∈ list[str] ← []
+    required ∈ dict[str, str] ← dict()
+    for row in lines[start+1:]:
+        fields ∈ list[str] ← row.split("\t")
+        require(len(fields)==5 and fields[4]=="not_run", "invalid plan target row")
+        target ∈ str ← fields[0]
+        targets.append(target)
+        if target=="c67" and fields[3]=="incompatible":
+            continue
+        require(fields[3]=="required", target+" compatibility is blocked")
+        required.__setitem__(target, fields[2])
+    require(targets==["phone","c67"], "missing or duplicate phone plan row")
+    return required
+
+def read_map(path ∈ Path, required ∈ dict[str, str]) → dict[str, str]:
+    raw ∈ str ← path.read_bytes().decode()
+    lines ∈ list[str] ← raw.removesuffix("\n").split("\n")
+    require(lines[0]=="target\tapk", "expected target and apk columns")
+    paths ∈ dict[str, str] ← dict()
+    for line in lines[1:]:
+        fields ∈ list[str] ← line.split("\t")
+        require(len(fields)==2 and not line.__contains__("\r"), "invalid APK map row")
+        target ∈ str ← fields[0]
+        require(required.__contains__(target), "unexpected APK target "+target)
+        require(not paths.__contains__(target), "duplicate APK target "+target)
+        apk ∈ Path ← Path(fields[1])
+        require(apk.is_absolute() and apk.is_file(), "expected absolute APK file for "+target)
+        paths.__setitem__(target, fields[1])
+    for target in required:
+        require(paths.__contains__(target), "missing required APK for "+target)
+    return paths
+
+def native_digest(root ∈ Path, path ∈ str, abi ∈ str) → str:
+    # Inspect and hash the very same snapshot. check-apk-native also supports
+    # archives with no native code, so require an actual packaged library here.
+    with tempfile.TemporaryDirectory() as scratch:
+        snapshot ∈ Path ← Path(scratch).joinpath("payload.apk")
+        snapshot.write_bytes(Path(path).read_bytes())
+        with zipfile.ZipFile(snapshot) as archive:
+            names ∈ list[str] ← archive.namelist()
+            libraries ∈ list[str] ← []
+            for name in names:
+                if name.startswith("lib/") and name.endswith(".so"):
+                    depth ∈ int ← name.count("/")
+                    require(not libraries.__contains__(name) and name.startswith("lib/"+abi+"/") and depth==2, "unexpected or duplicate native library for "+abi)
+                    libraries.append(name)
+            require(len(libraries)>0, "no native library for "+abi)
+        checker ∈ str ← str(root.joinpath("android/check-apk-native.pi"))
+        subprocess.run([os.environ.get("ITHON","ithon"),checker,str(snapshot),abi],check=True,stdout=subprocess.DEVNULL)
+        return hashlib.sha256(snapshot.read_bytes()).hexdigest()
+
+def check(args ∈ list[str]) → None:
+    root ∈ Path ← Path(args[1])
+    plan ∈ bytes ← Path(args[4]).read_bytes()
+    replay ∈ bytes ← subprocess.check_output([str(root.joinpath("catfood")),"plan-maintained-android",args[2],args[3]])
+    require(plan==replay, "plan differs from the maintained request")
+    required ∈ dict[str, str] ← obligations(replay)
+    paths ∈ dict[str, str] ← read_map(Path(args[5]),required)
+    plan_digest ∈ str ← hashlib.sha256(plan).hexdigest()
+    output ∈ list[str] ← ["schema\tcatfood-android-native-coverage-v1","plan_sha256\t"+plan_digest,"target\tabi\tapk_sha256"]
+    for target in required:
+        abi ∈ str ← required[target]
+        digest ∈ str ← native_digest(root, paths[target], abi)
+        output.append(target+"\t"+abi+"\t"+digest)
+    print("\n".join(output))
+
+try:
+    check(sys.argv)
+except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+    reason ∈ str ← str(error)
+    raise SystemExit("Cat Food maintained Android coverage failed: "+reason)
