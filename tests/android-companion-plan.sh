@@ -72,4 +72,34 @@ fi
 if sh "$root/android/plan-build.sh" "$contract" phone main >/dev/null 2>&1; then
     echo 'moving application ref was accepted' >&2; exit 1
 fi
+
+# Exercise the documented launcher from outside a fresh checkout. Invoking
+# the planner with sh bypasses both the executable bit and argument dispatch.
+git -c advice.detachedHead=false clone -q --depth 1 --no-local "$root" "$tmp/checkout"
+launcher="$tmp/checkout/catfood"
+cat > "$tmp/fastchat.tsv" <<'EOF'
+schema	catfood-android-application-v1
+repository	isomorphisms/fastchat
+package_id	org.isomorphisms.fastchat.diskstreaming.arena
+launcher_label	FastChat live disk
+min_sdk	26
+packaging	split
+armeabi-v7a	supported
+arm64-v8a	supported
+EOF
+printf 'tablet\tTAB_P10\tarm64-v8a\trequired\tnot_run\n' > "$tmp/tablet.rows"
+printf 'phone\tMIRO_A1\tarmeabi-v7a\trequired\tnot_run\nc67\tMIRO_C67\tarm64-v8a\trequired\tnot_run\n' > "$tmp/phone.rows"
+for target in tablet phone; do
+    "$launcher" plan-android-build "$tmp/fastchat.tsv" "$target" "$ref" > "$tmp/public.tsv"
+    grep -Fx "requested_target	$target" "$tmp/public.tsv"
+    grep -Fx "source_sha	$ref" "$tmp/public.tsv"
+    grep -Fx 'launcher_label	FastChat live disk' "$tmp/public.tsv"
+    sed '1,/^target	device	abi	obligation	acceptance$/d' "$tmp/public.tsv" > "$tmp/actual.rows"
+    cmp "$tmp/$target.rows" "$tmp/actual.rows"
+done
+chmod a-x "$launcher"
+status=0
+"$launcher" plan-android-build "$tmp/fastchat.tsv" tablet "$ref" > "$tmp/out" 2> "$tmp/err" || status=$?
+test "$status" -eq 126
+test ! -s "$tmp/out"
 printf '%s\n' 'Cat Food companion plan contract: PASS (synthetic only)'
