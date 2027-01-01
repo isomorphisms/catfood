@@ -6,6 +6,8 @@ BC-P02-S01 belongs to [Cat Food issue 95](https://github.com/isomorphisms/catfoo
 
 The commit must be a full lowercase SHA-1. A fresh destination fetches that exact object and checks it out detached. An existing destination must already have the same origin and commit and complete unchanged source; acquisition never moves or deletes unrelated work. Failed first acquisition can leave a partial checkout, which remains failed rather than being silently repaired or accepted.
 
+For a new top-level checkout, Cat Food temporarily disables line-ending conversion while Git writes the files. For example, [Ithon’s batch files](https://github.com/dilapidated-shed/ithon/blob/74ab6d6044b07b76a910978437a34a6b5ac6acda/.gitattributes#L41-L51) request CRLF even when the committed bytes use LF. The temporary local attribute rule is removed before verification. Existing checkouts keep their own attributes and bytes. If Git reports a clean checkout containing converted bytes, acquisition still refuses it. Use a fresh destination to obtain the committed bytes. Submodules retain their existing checkout and byte checks.
+
 | Policy | Meaning |
 | --- | --- |
 | `none` | No submodule declarations or gitlinks are allowed. |

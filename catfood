@@ -158,7 +158,12 @@ EOF
     printf 'Submodules: %s\n' "$submodules"
     printf 'Canonical workbench checkout: $CATFOOD_ROOT/%s\n' "$name"
     printf '%s\n' 'Local presence: use ./catfood where TOOL; do not assume the checkout exists.'
-    printf '%s\n\n' 'Cat Food role: workbench inventory entry.'
+    set_repository_feed "$name"
+    if [ "$repository_feed" = acquire-only ]; then
+        printf 'Cat Food role: acquire-only. Use ./catfood acquire %s COMMIT ABSOLUTE_DESTINATION workbench on an explicit host target.\n\n' "$name"
+    else
+        printf '%s\n\n' 'Cat Food role: workbench inventory entry.'
+    fi
     printf '%s\n' 'This generic page records where Cat Food gets the tool and how it is fed. For repository-specific commands, use the tool or checkout help/README. A docs/help/TOOL.md page can provide a richer Cat Food reference for APIs, protocols, environment variables, examples, or target-specific constraints.'
 }
 

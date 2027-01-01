@@ -153,7 +153,12 @@ while read -r name repository branch submodules || [ -n "${name:-}" ]; do
         ''|'#'*) continue ;;
     esac
 
+    set_repository_feed "$name"
     checkout=$workspace/$name
+    if [ "$repository_feed" = acquire-only ] && [ ! -e "$checkout" ]; then
+        printf '%-22s acquire-only (not installed)\n' "$name"
+        continue
+    fi
     if [ -e "$checkout/.git" ]; then
         if ! origin=$(git -C "$checkout" remote get-url origin 2>/dev/null); then
             printf '%-22s missing repository origin\n' "$name" >&2

@@ -107,6 +107,11 @@ case ${1:-} in
                 ''|'#'*) continue ;;
             esac
 
+            set_repository_feed "$name"
+            if [ "$repository_feed" = acquire-only ]; then
+                printf '%-32s acquire-only (remote unchecked)\n' "$name"
+                continue
+            fi
             if ! remote=$(git ls-remote --exit-code --heads "$repository" "refs/heads/$branch"); then
                 printf '%-32s missing remote branch %s\n' "$name" "$branch" >&2
                 failures=1

@@ -21,6 +21,13 @@ printf 'source filter=probe\n' > "$work/filtered/.gitattributes"
 git -C "$work/filtered" add .gitattributes
 git -C "$work/filtered" commit -qm filtered-source
 filtered_commit=$(git -C "$work/filtered" rev-parse HEAD)
+seed "$work/line-endings"
+mkdir "$work/line-endings/scripts"
+printf '[attr]dos text eol=crlf\n*.bat dos\n' > "$work/line-endings/.gitattributes"
+printf 'echo pinned\n' > "$work/line-endings/scripts/run.bat"
+git -C "$work/line-endings" -c core.safecrlf=false add .gitattributes scripts/run.bat
+git -C "$work/line-endings" commit -qm line-endings
+line_commit=$(git -C "$work/line-endings" rev-parse HEAD)
 seed "$work/equal-filter"
 printf 'source filter=probe=split\n' > "$work/equal-filter/.gitattributes"
 git -C "$work/equal-filter" add .gitattributes
@@ -63,6 +70,7 @@ exec "$fixture_git" -c protocol.file.allow=always \
     -c "url.file://$fixture_root/ick.insteadOf=https://github.com/example/ick.git" \
     -c "url.file://$fixture_root/gcc.insteadOf=https://github.com/example/gcc.git" \
     -c "url.file://$fixture_root/filtered.insteadOf=https://github.com/example/filtered.git" \
+    -c "url.file://$fixture_root/line-endings.insteadOf=https://github.com/example/line-endings.git" \
     -c "url.file://$fixture_root/equal-filter.insteadOf=https://github.com/example/equal-filter.git" \
     -c "url.file://$fixture_root/leaf.insteadOf=https://github.com/example/leaf.git" "$@"
 EOF
@@ -76,6 +84,7 @@ CATFOOD_CHECKOUTS=$work/state/checkouts.tsv
 export CATFOOD_MANIFEST CATFOOD_CHECKOUTS
 printf 'ick\thttps://github.com/example/ick.git\tmain\tskip\n' > "$CATFOOD_MANIFEST"
 printf 'filtered\thttps://github.com/example/filtered.git\tmain\tnone\n' >> "$CATFOOD_MANIFEST"
+printf 'line-endings\thttps://github.com/example/line-endings.git\tmain\tnone\n' >> "$CATFOOD_MANIFEST"
 printf 'equal-filter\thttps://github.com/example/equal-filter.git\tmain\tnone\n' >> "$CATFOOD_MANIFEST"
 cd "$work/unrelated"
 
@@ -91,6 +100,28 @@ reject() {
     fi
     grep -F "$diagnostic" "$work/reject.err" >/dev/null || { cat "$work/reject.err" >&2; exit 1; }
 }
+
+# Ithon stores LF blobs but asks ordinary Git checkouts to write CRLF.
+# Keep the committed bytes without changing the checkout's future policy.
+line_checkout="$work/pinned checkout"
+sh "$root/catfood" acquire line-endings "$line_commit" "$line_checkout" workbench > "$work/line.tsv"
+git -C "$line_checkout" show HEAD:scripts/run.bat > "$work/committed.bat"
+cmp "$work/committed.bat" "$line_checkout/scripts/run.bat"
+test ! -e "$line_checkout/.git/info/attributes"
+git -C "$line_checkout" check-attr eol -- scripts/run.bat | grep -Fx 'scripts/run.bat: eol: crlf' >/dev/null
+sh "$root/catfood" acquire line-endings "$line_commit" "$line_checkout" workbench > "$work/line-repeat.tsv"
+cmp "$work/line.tsv" "$work/line-repeat.tsv"
+# A user checkout with converted bytes can be Git-clean and still must fail.
+converted="$work/converted"
+git clone -q "$work/line-endings" "$converted"
+git -C "$converted" remote set-url origin https://github.com/example/line-endings.git
+printf '# local policy\n' > "$converted/.git/info/attributes"
+test -z "$(git -C "$converted" status --porcelain)"
+reject 'raw source bytes differ from commit' sh "$root/catfood" acquire line-endings "$line_commit" "$converted" workbench
+test ! -s "$work/reject.out"
+printf 'echo pinned\r\n' | cmp - "$converted/scripts/run.bat"
+printf '# local policy\n' | cmp - "$converted/.git/info/attributes"
+printf 'PASS: pinned LF bytes survive CRLF attributes and changed checkouts stay untouched\n'
 
 # Source inspection must not execute an installed clean driver, even when its
 # output would leave the committed source unchanged. Zero the index stat entry

@@ -370,6 +370,11 @@ if test "$links_only" != 1; then
             ''|\#*) continue ;;
         esac
 
+        set_repository_feed "$name"
+        if test "$repository_feed" = acquire-only; then
+            printf '%-22s acquire-only (no branch update)\n' "$name"
+            continue
+        fi
         feed_repository "$name" "$repository" "$branch" "$submodules"
     done < "$manifest"
 fi
