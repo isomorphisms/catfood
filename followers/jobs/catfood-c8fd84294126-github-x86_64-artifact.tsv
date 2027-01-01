@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-c8fd84294126-github-x86_64-artifact
+repository	isomorphisms/catfood
+branch	android/crawlspace-bounded-stripped-runtime
+pr	201
+trigger_commit	c8fd84294126e54e8a7a8bb983767afd113656e3
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	github-x86_64-artifact
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit c8fd84294126e54e8a7a8bb983767afd113656e3 on github-x86_64-artifact; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	artifact
+acceptance_action	validate exact published artifact identity, hash, metadata, extraction, and install contract
+state	pending
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	android-artifact-and-device
+superseded_by	-
+follow_policy	exact

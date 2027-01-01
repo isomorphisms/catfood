@@ -9,7 +9,7 @@ client=${CATFOOD_CRAWLSPACE:-"$workspace/bin/crawlspace"}
 adb_command=${CATFOOD_ADB:-adb}
 remote=${CATFOOD_CRAWLSPACE_REMOTE:-/data/local/tmp/crawlspace}
 port=${CRAWLSPACE_PORT:-49317}
-expected_build_id=${CATFOOD_CRAWLSPACE_BUILD_ID:-94f475dcad4f1661c5a638e9d24fe8fb22b3a279}
+expected_build_id=5746ff366b38cc0d76b36ead4ab366a3f6f973fc
 optional=0
 
 case ${1:-} in
@@ -97,9 +97,19 @@ crawlspace_ready() {
     line_present "$discovery" 'status=ready' || return 1
     line_present "$discovery" 'daemon_uid=2000' || return 1
     line_present "$discovery" 'capability=crawlspace.runtime-identity.v1' || return 1
+    line_present "$discovery" 'capability=crawlspace.run-bounded.v1' || return 1
 
-    identity=$("$client" identify 2>/dev/null) || return 1
+    # Bind the capabilities and build to one listener, even across a restart.
+    listener=
+    while IFS='=' read -r field field_value; do
+        if [ "$field" = daemon_identity ]; then listener=$field_value; fi
+    done <<EOF_DISCOVERY
+$discovery
+EOF_DISCOVERY
+    [ -n "$listener" ] || return 1
+    identity=$("$client" identify "$listener" 2>/dev/null) || return 1
     line_present "$identity" 'status=ready' || return 1
+    line_present "$identity" "daemon_start_identity=$listener" || return 1
     line_present "$identity" 'daemon_uid=2000' || return 1
     line_present "$identity" 'daemon_authority=shell' || return 1
     line_present "$identity" 'daemon_role=native-command-bridge' || return 1
@@ -112,9 +122,14 @@ crawlspace_ready() {
     exit 3
 }
 
-version=$("$client" --version 2>/dev/null || true)
-if [ "$version" != 'crawlspace transport=2 discovery=1' ]; then
+if ! version=$("$client" --version 2>/dev/null) ||
+   [ "$version" != 'crawlspace transport=2 discovery=1' ]; then
     fail "unexpected Crawl Space runtime: ${version:-no version response}"
+    exit 3
+fi
+if ! client_build=$("$client" --build-id 2>/dev/null) ||
+   [ "$client_build" != "$expected_build_id" ]; then
+    fail "Crawl Space client build ${client_build:-unknown}, expected $expected_build_id. Update the Cat Food runtime first."
     exit 3
 fi
 
