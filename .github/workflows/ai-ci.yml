@@ -35,6 +35,10 @@ jobs:
         with:
           after_queue: 'true'
           policy: ${{ needs.scope.outputs.policy }}
+      - name: Test paired phones and independent FastChat tablet planning
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: sh tests/android-companion-plan.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         if: steps.admission.outputs.run == 'true'
         with:
@@ -42,10 +46,6 @@ jobs:
           ref: 237b3be5e10d15c51b9862b548c5c845e37f239d
           path: _ai-ci
           persist-credentials: false
-      - name: Test deterministic Android companion plans
-        if: steps.admission.outputs.run == 'true'
-        shell: sh
-        run: sh tests/android-companion-plan.sh
       - name: Verify Catfood linkage contracts
         if: steps.admission.outputs.run == 'true'
         shell: sh
