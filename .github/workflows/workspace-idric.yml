@@ -70,3 +70,55 @@ jobs:
           unzip -p "$RUNNER_TEMP/bundle.zip" "idric-linux-x86_64-$compiler.tar.gz" > "$RUNNER_TEMP/idric.tar.gz"
       - name: Check installed compiler, reuse and refusal cases
         run: sh tests/workspace-idric.sh "$RUNNER_TEMP/idric.tar.gz"
+
+      - name: Check out the exact Intervals source without a compiler checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: dilapidated-shed/intervals.idr
+          ref: 5590933a1c6668643e8911dfb1260b0ce8c2ee00
+          path: intervals
+          persist-credentials: false
+      - name: Run both Intervals packages from the manifest-selected archive after relocation
+        run: |
+          set -eu
+          test "$(git -C intervals rev-parse HEAD)" = 5590933a1c6668643e8911dfb1260b0ce8c2ee00
+          tools="$RUNNER_TEMP/new-tools"
+          moved="$RUNNER_TEMP/relocated-tools"
+          mkdir "$tools"
+          ./catfood workspace-idric install "$tools" "$RUNNER_TEMP/idric.tar.gz"
+          mv -T "$tools" "$moved"
+          ./catfood workspace-idric doctor "$moved" > "$RUNNER_TEMP/installed.tsv"
+          cat "$RUNNER_TEMP/installed.tsv"
+          compiler=$(awk -F '\t' '$1 == "READY" {print $3}' "$RUNNER_TEMP/installed.tsv")
+          expected=$(awk -F '\t' 'NR == 2 {print $6}' workspace/idric-linux-x86_64.tsv)
+          grep -F "sha256=$expected" "$RUNNER_TEMP/installed.tsv"
+          test "$compiler" = "$moved/idric-linux-x86_64-94dfd99bd3e376507fedc8611053b7173b2519f0/bin/idric"
+          launcher="$(dirname "$compiler")/idric-env"
+          root=$(dirname "$(dirname "$compiler")")
+          env -i PATH=/usr/bin:/bin "$launcher" env > "$RUNNER_TEMP/paths"
+          grep -Fx "CHEZ=$root/chez-10.4.1/bin/scheme" "$RUNNER_TEMP/paths"
+          grep -Fx "IDRIS2_DATA=$root/compiler/support" "$RUNNER_TEMP/paths"
+          grep -Fx "IDRIS2_LIBS=$root/compiler/support/c" "$RUNNER_TEMP/paths"
+          ttc=
+          for lib in prelude base linear network contrib test; do
+            ttc="${ttc:+$ttc:}$root/compiler/libs/$lib/build/ttc"
+          done
+          grep -Fx "IDRIS2_PATH=$ttc" "$RUNNER_TEMP/paths"
+          catfood="$PWD/catfood"
+          (
+            cd intervals
+            test ! -e build
+            for variant in core aggregate; do
+              package=intervals-idric-core.ipkg
+              test_bin=./build/exec/interval-idric-core-tests
+              if test "$variant" = aggregate; then
+                package=intervals-idric.ipkg
+                test_bin=./build/exec/interval-idric-tests
+              fi
+              env -i PATH=/usr/bin:/bin "$compiler" --build "$package"
+              env -i PATH=/usr/bin:/bin "$catfood" workspace-idric run "$moved" "$test_bin" > "$RUNNER_TEMP/$variant.stdout"
+              printf 'Idriç exact rational interval checks: PASS\n' | cmp - "$RUNNER_TEMP/$variant.stdout"
+              printf '%s passed with %s\n' "$package" "$compiler"
+            done
+          )
+          ./catfood workspace-idric doctor "$moved" | cmp "$RUNNER_TEMP/installed.tsv" -
