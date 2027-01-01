@@ -11,6 +11,7 @@ acceptance evidence, and workbench role separate.
 | `termux` | unknown | unknown | unassigned | Generic observation only; provisioning refuses |
 | `container` | explicitly selected disposable Debian/Ubuntu environment | host | host-specific | Build/workbench |
 | `cloud` | Debian/Ubuntu Linux; Hetzner is a concrete instance | host | host-specific | Build/workbench |
+| `macos-arm64` | native Darwin/ARM64; M4 Pro is one recorded instance | host | Mach-O arm64 | Compiler/framework host smoke only; core project builds unqualified |
 
 `hetzner` remains a selector alias for `cloud`; selecting it does not prove
 which host was reached. Architecture alone never identifies an Android model.
@@ -94,3 +95,18 @@ The project owns its service, limits, and cleanup. Before deployment, verify
 that the actual SDF account permits the intended public endpoint, process,
 and storage use. This placement preference does not provision the account or
 add an SDF workbench selector.
+
+## Native macOS host lane and physical M4 Pro observation
+
+`macos-arm64` positively identifies native Darwin/ARM64 and cannot stand
+in for `cloud`, `container`, or Android `arm64-v8a`. The
+[bounded host implementation](macos/README.md) compiles, links and executes
+an ARM64 CoreFoundation smoke with a distinct evidence receipt. Full
+workbench builds, dependency acquisition, and physical-machine qualification
+remain pending.
+
+The supplied MacBook Pro (`Mac16,8`, M4 Pro, macOS 15.7.9 at 2026-10-19)
+is recorded in [its profile](hosts/macbook-pro-mac16-8.md) and
+[observation ledger](docs/observations/macbook-pro-mac16-8-2026-10-19.tsv).
+This physical machine is not the GitHub Apple Silicon runner, and the
+separate direct Metal capability probe failed during Swift compilation.

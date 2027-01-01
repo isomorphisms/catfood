@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-ba59c86c30c5-phone
+repository	isomorphisms/catfood
+branch	profiles/macos-mac16-8-20261019
+pr	159
+trigger_commit	ba59c86c30c5bacf5fe07bcaf78b72f28f244e38
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	phone
+follower_arch	armv7
+required	yes
+action	follower target for Cat Food commit ba59c86c30c5bacf5fe07bcaf78b72f28f244e38 on phone; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	physical-device
+acceptance_action	./catfood && sh android/check.sh gaps phone
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	shared-portable
+superseded_by	catfood-8ab68e4474ca-phone
+follow_policy	exact

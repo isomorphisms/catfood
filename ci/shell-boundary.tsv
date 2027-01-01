@@ -74,3 +74,8 @@ tests/workspace-idric.sh	test	sh	Executes fresh workspace installation, reuse an
 tests/optional-csvkit.sh	test	sh	Stage-zero Android csvkit opt-in and Python 3 requirement fixtures
 workspace/jq.sh	stage-zero	sh	Installs the selected pinned JSON processor before task interpreters are available
 tests/workspace-jq.sh	test	sh	Checks isolated acquisition and semantic reuse from an empty task PATH
+macos/target.sh	stage-zero	sh	Verify native Darwin architecture before dispatch
+macos/provision.sh	stage-zero	sh	Gate the optional feed before acquiring Grease
+macos/host-smoke.sh	stage-zero	sh	Probe Apple SDK and native execution before a Grease build
+tests/macos-targets.sh	test	sh	Synthetic Darwin host selection and invalid overrides
+tests/macos-host.sh	test	sh	ARM64 command line tools and SDK failure controls
