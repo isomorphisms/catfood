@@ -1,0 +1,13 @@
+index.html	index.html
+style.css	style.css
+code/portrait.js	code/portrait.js
+code/explorer.js	code/explorer.js
+code/wegert.wgsl	code/wegert.wgsl
+code/wegert.frag.in	code/wegert.frag.in
+code/wegert_color.glsl	code/wegert_color.glsl
+rendered_images/wegert-icon-512.png	rendered_images/wegert-icon-512.png
+rendered_images/wegert_g.png	rendered_images/wegert_g.png
+LICENSE	LICENSE
+COPYING	COPYING
+THIRD_PARTY.md	THIRD_PARTY.md
+ASSET_PROVENANCE.md	ASSET_PROVENANCE.md

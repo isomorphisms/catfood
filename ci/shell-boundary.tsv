@@ -3,6 +3,8 @@ catfood	stage-zero	sh	Fresh hosts and Android runtime targets have no Grease yet
 bootstrap.sh	stage-zero	sh	Fetches Grease before Grease can run on source workbenches
 ci/repositories.sh	stage-zero	sh	Shared repository identity checks before Grease is available
 ci/source-closure.sh	stage-zero	sh	Exact source acquisition before compilers or Grease can be assumed
+ci/static-render.sh	stage-zero	sh	Stage static files from committed sources on a fresh host before provisioning
+tests/static-render.sh	test	sh	Exercise static file delivery and refusal cases on a fresh host
 tests/source-closure.sh	test	sh	Real Git stage-zero immutable acquisition and rejecting controls
 tests/repository-identities.sh	test	sh	Offline stage-zero checkout identity and update fixtures
 tests/grease-linux-d.grease	test	grease	Selects and validates the pinned Linux D build in an isolated workbench
