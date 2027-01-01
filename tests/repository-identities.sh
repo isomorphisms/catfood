@@ -55,6 +55,7 @@ if [ "${1:-}" = -C ] && [ "${3:-}" = fetch ]; then
         -c "url.file://$CATFOOD_TEST_SEED.insteadOf=https://github.com/isomorphisms/ib.git" \
         -c "url.file://$CATFOOD_TEST_SEED.insteadOf=https://github.com/dilapidated-shed/ib.git" \
         -c "url.file://$CATFOOD_TEST_SEED.insteadOf=https://github.com/isomorphisms/grease.git" \
+        -c "url.file://$CATFOOD_TEST_SEED.insteadOf=https://github.com/isomorphisms/ai-ci.git" \
         "$@"
 fi
 if [ "${1:-}" = -C ] && [ "${3:-}" = submodule ]; then
@@ -150,6 +151,16 @@ git -C "$CATFOOD_TEST_SEED" config -f .gitmodules submodule.reference.url "file:
 git -C "$CATFOOD_TEST_SEED" add .gitmodules
 git -C "$CATFOOD_TEST_SEED" update-index --add --cacheinfo "160000,$reference_commit,reference"
 git -C "$CATFOOD_TEST_SEED" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m 'declare reference'
+
+# The ai-ci model implementations are references. Exercise the actual
+# workbench row against a declared gitlink and leave its contents unpopulated.
+git -C "$CATFOOD_TEST_SEED" branch ai-ci
+git clone -q --single-branch --branch ai-ci "$CATFOOD_TEST_SEED" "$workspace/ai-ci"
+git -C "$workspace/ai-ci" remote set-url origin https://github.com/isomorphisms/ai-ci.git
+awk '$1 == "ai-ci"' "$root/tools.tsv" > "$CATFOOD_MANIFEST"
+"$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/ai-ci-feed.log" 2>&1
+grep -F 'reference submodules intentionally skipped' "$work/ai-ci-feed.log" >/dev/null
+test ! -e "$workspace/ai-ci/reference/.git"
 
 rm -f "$work/bin/submodule-calls"
 printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tskip\n' > "$CATFOOD_MANIFEST"
