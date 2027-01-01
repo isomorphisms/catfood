@@ -18,6 +18,8 @@ usage: ./catfood [--target]
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
+       ./catfood plan-maintained-android APPLICATION_CONTRACT SOURCE_SHA
+       ./catfood check-maintained-android APPLICATION_CONTRACT SOURCE_SHA PLAN_TSV APK_MAP_TSV
        ./catfood plan-android-build APPLICATION_CONTRACT phone|c67|tablet SOURCE_SHA [device-specific|universal]
        ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY [experimental]
        ./catfood quiet plan phone|c67 [safe|attention|aggressive]
@@ -573,6 +575,16 @@ case ${1:-} in
             rank[$2] <= rank[selected] { print }
         ' "$root/android/miro-first-run-policy.tsv"
         exit $?
+        ;;
+    plan-maintained-android)
+        [ "$#" -eq 3 ] || { usage >&2; exit 2; }
+        exec sh "$root/android/plan-build.sh" "$2" phone "$3" device-specific
+        ;;
+    check-maintained-android)
+        [ "$#" -eq 5 ] || { usage >&2; exit 2; }
+        # Grease's Python 2 runtime paths do not belong to the Ithon host.
+        unset PYTHONPATH PYTHONHOME
+        exec "${ITHON:-ithon}" "$root/android/check-maintained.pi" "$root" "$2" "$3" "$4" "$5"
         ;;
     plan-android-build)
         if [ "$#" -ne 4 ] && [ "$#" -ne 5 ]; then

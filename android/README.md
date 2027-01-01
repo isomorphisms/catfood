@@ -106,6 +106,9 @@ the exact profile and approved-obligation bytes before command preparation.
 ## Build an application APK
 
 On the workbench, follow the [registered Flexible Pipes producer instructions](../docs/android-companion-builds.md#run-the-registered-apk-producer-on-a-build-host) to build the paired A1 and C67 APKs for a registered application.
+Use the [maintained native application commands](../docs/android-companion-builds.md#maintained-native-applications)
+to resolve obligations before compilation and check both outputs before AICI verification.
+An explicit single-device diagnostic cannot satisfy this paired build.
 
 ## Installable APK acquisition
 
