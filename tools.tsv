@@ -37,7 +37,7 @@ gopeed https://github.com/dilapidated-shed/gopeed.git gopeed none
 manimi https://github.com/isomorphismes/manimi.git manimi none
 wegert https://github.com/isomorphismes/wegert.git wegert recursive
 yt-shorts https://github.com/isomorphismes/yt-shorts.git yt-shorts recursive
-ai-ci https://github.com/isomorphisms/ai-ci.git ai-ci none
+ai-ci https://github.com/isomorphisms/ai-ci.git ai-ci skip
 computer-science https://github.com/walnut-burgundy/computer-science.git how-long+how-wide recursive
 utilities-android-phone-user https://github.com/Ashtray-Archer/utilities-android-phone-user.git utilities-android-phone-user none
 

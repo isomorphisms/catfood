@@ -63,7 +63,7 @@ expect_failure az-wrong-branch "az $az_repository main none"
 expect_failure az-submodule-policy "az $az_repository az recursive"
 
 # Replay ls-remote observations at the real checker's transport boundary. The
-# unmerged producer revision is deliberately a failing input to this test.
+# previous producer revision is deliberately a failing input to this test.
 mkdir "$temporary/bin"
 cat > "$temporary/bin/git" <<'EOF'
 #!/bin/sh
@@ -76,10 +76,10 @@ probe_az() {
     PATH="$temporary/bin:$PATH" OBSERVED_HEAD=$1 CATFOOD_MANIFEST="$az_manifest" \
         sh "$checker" --remote > "$temporary/result" 2>&1
 }
-baseline=249c02b5669c1f6c9682fa5848b1b946e147a7ce
-changed=5e3b55c85918d0cbdaa5f08432d5629de151286b
+baseline=fa231dab2d0a654530d191067f531cc515bac807
+changed=249c02b5669c1f6c9682fa5848b1b946e147a7ce
 probe_az "$baseline"
-grep -F "$baseline PINNED_KNOWN_BAD (source identity only)" "$temporary/result" >/dev/null
+grep -F "$baseline SEARCH_STATUS_V1 (source identity only)" "$temporary/result" >/dev/null
 if probe_az "$changed"; then
     printf '%s\n' 'unreviewed producer revision was accepted' >&2; exit 1
 fi

@@ -62,12 +62,12 @@ awk '
 ' "$manifest"
 
 # The workbench follows this branch. Its separately reviewed head records the
-# observed producer material, including known-bad revisions.
+# reviewed source identity. The installed fixture verifies behavior.
 az_contract=$(awk -v default_manifest="$root/tools.tsv" '
     /^[[:space:]]*($|#)/ { next }
     FILENAME == ARGV[1] {
         if (++pins != 1 || NF != 6 || $1 != "az" || length($5) != 40 ||
-            $5 ~ /[^0-9a-f]/ || $6 != "PINNED_KNOWN_BAD") {
+            $5 ~ /[^0-9a-f]/ || $6 != "SEARCH_STATUS_V1") {
             print "AZ dependency contract: invalid production baseline in " FILENAME > "/dev/stderr"
             failed = 1
         }

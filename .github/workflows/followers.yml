@@ -158,17 +158,7 @@ jobs:
           test -x "$workspace/bin/abe"
           fake_bin="$runner_temp/catfood-az-fixtures"
           mkdir -p "$fake_bin"
-          cat > "$fake_bin/curl" <<'EOF'
-          #!/bin/sh
-          for arg in "$@"; do
-            if [ "$arg" = 'https://www.amazon.com/s?k=small%20useful%20book' ]; then
-              printf '%s\n' '<div data-asin="B098765432"></div><div data-asin="B098765432"></div>'
-              exit 0
-            fi
-          done
-          printf 'unexpected az transport: %s\n' "$*" >&2
-          exit 22
-          EOF
+          cp tests/fixtures/az-curl.sh "$fake_bin/curl"
           cat > "$fake_bin/bash" <<'EOF'
           #!/bin/sh
           echo 'az must use Grease, not a Bash fallback' >&2
@@ -180,10 +170,13 @@ jobs:
           setglobal ENV.AZ_AMAZON_CREDENTIAL_ID = ''
           setglobal ENV.AZ_AMAZON_CREDENTIAL_SECRET = ''
           setglobal ENV.AZ_AMAZON_CREDENTIAL_VERSION = ''
+          setglobal ENV.AZ_SEARCH_STATUS_FILE = "$fake_bin/status.tsv"
           abe help >/dev/null
           output=$(az search small useful book)
           expected=$(printf 'asin\tamount\tcurrency\tbuy_url\ttitle\nB098765432\t\t\thttps://www.amazon.com/dp/B098765432?tag=macguyver03-20\t\n')
           test "$output" = "$expected"
+          grep -Fx "$(printf 'status\tEXTRACTED_UNVERIFIED')" "$fake_bin/status.tsv"
+          grep -Fx "$(printf 'http_status\t200')" "$fake_bin/status.tsv"
           GREASE
       - name: Exercise stable price commands and az search
         if: steps.admission.outputs.run == 'true'
@@ -201,29 +194,7 @@ jobs:
 
           fake_bin="$RUNNER_TEMP/catfood-fake-bin"
           mkdir -p "$fake_bin"
-          cat > "$fake_bin/curl" <<'EOF'
-          #!/bin/sh
-          for arg in "$@"; do
-            case "$arg" in
-              https://mock/token)
-                printf '%s\n' '{"access_token":"test-token","expires_in":3600}'
-                exit 0
-                ;;
-              'https://www.amazon.com/s?k=small%20useful%20book')
-                printf '%s\n' '<div data-asin="B098765432">A Small Useful Book</div>'
-                exit 0
-                ;;
-              https://mock/catalog/v1/getItems)
-                cat <<'JSON'
-          {"itemsResult":{"items":[{"asin":"B098765432","detailPageURL":"https://www.amazon.com/dp/B098765432?tag=macguyver03-20","offersV2":{"listings":[{"price":{"money":{"amount":12.34,"currency":"USD"}}}]}}]}}
-          JSON
-                exit 0
-                ;;
-            esac
-          done
-          printf 'fake curl: unexpected arguments: %s\n' "$*" >&2
-          exit 22
-          EOF
+          cp tests/fixtures/az-curl.sh "$fake_bin/curl"
           chmod +x "$fake_bin/curl"
 
           export PATH="$fake_bin:$PATH"
@@ -231,11 +202,14 @@ jobs:
           export AZ_STATE_DIR="$RUNNER_TEMP/az-smoke-state"
           export AZ_CACHE_DIR="$RUNNER_TEMP/az-smoke-cache"
 
+          export AZ_SEARCH_STATUS_FILE="$fake_bin/status.tsv"
           # Search is keyless and deliberately does not invent prices or titles.
           output=$(az search small useful book)
           printf '%s\n' "$output"
           expected=$'B098765432\t\t\thttps://www.amazon.com/dp/B098765432?tag=macguyver03-20\t'
           grep -Fx "$expected" <<<"$output"
+          grep -Fx "$(printf 'status\tEXTRACTED_UNVERIFIED')" "$fake_bin/status.tsv"
+          grep -Fx "$(printf 'asin_count\t1')" "$fake_bin/status.tsv"
 
           export AZ_AMAZON_CREDENTIAL_ID=test-id
           export AZ_AMAZON_CREDENTIAL_SECRET=test-secret
