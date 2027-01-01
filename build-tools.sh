@@ -117,7 +117,10 @@ build_grease_python2() {
         (
             cd "$python_build"
             touch Include/Python-ast.h Python/Python-ast.c
-            ./configure --prefix="$python_prefix" --without-ensurepip
+            # Python 2.7.13 defines bool/true/false in Include/asdl.h.
+            # Keep C23's keywords out of this vendored interpreter build only.
+            CFLAGS="${CFLAGS:+$CFLAGS }-std=gnu17" \
+                ./configure --prefix="$python_prefix" --without-ensurepip
             make -j"$jobs" python
             make -j"$jobs" sharedmods
             make inclinstall
