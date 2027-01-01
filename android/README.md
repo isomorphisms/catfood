@@ -88,9 +88,25 @@ an explicit gap rather than a device prerequisite or a silent fallback.
 
 Cat Food may expose a control-plane helper from its own checked-out version after that helper's interpreter has been delivered. The current example is `gopeed` with aliases `gdl` and `go_down_load`, installed only after YSH is available. This does not turn the separately installed Gopeed Android app into a Cat Food package and does not satisfy the `gopeed` runtime gap in `delivery.tsv`.
 
+## SMS reader preview
+
+The [pinned mock reader](https://github.com/Ashtray-Archer/sms-book-reader/releases/tag/sms-preview-3ef8aa7896fec64c0e29572ae8f325219df2bb64)
+uses local sample passages. It has no SMS gateway. The A1 selects
+`sms-book-reader-phone`. The C67 selects the historical ARM64 package
+`sms-book-reader-tablet`. The device restriction blocks that package on
+TAB_P10 even though it supports the same ABI.
+
+The preview keeps one bookmark per reader and book. For a new reader set
+`SMS_READER_HOME` to `$CATFOOD_ROOT/state/sms-book-reader` with the verified
+private installation root for that phone. Use the same setting on every launch.
+An unset or empty variable selects `$HOME/.local/state/sms-book-reader`.
+Existing installations can continue using the previous location. Check both
+directories before switching. If both hold saved positions, choose the
+authoritative reader records first. Cat Food does not move or overwrite them.
+
 ## Device profiles
 
-Device profiles identify model facts; ABI lanes identify artifacts. Neither establishes a physical-instance run. `package-restrictions.tsv` retains package-specific device requirements (currently the Mali-G57 acceptance runner).
+Device profiles identify model facts; ABI lanes identify artifacts. Neither establishes a physical-instance run. `package-restrictions.tsv` retains package-specific device requirements (the Mali-G57 runner and the two SMS reader previews).
 
 [`profiles/`](profiles/README.md) contains the source-bound machine-readable
 profiles for A1, C67, and TAB_P10. `./catfood android-profile` projects only the

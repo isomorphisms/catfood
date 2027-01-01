@@ -19,6 +19,42 @@ for target in phone tablet; do
     fi
 done
 
+# The original preview used the ARM64 wire name "tablet" for a C67 phone.
+# Check the distributed inventory before the fixture overrides its paths.
+sh "$root/android/check.sh" gaps tablet > "$tmp/sms-tablet"
+grep -Fqx 'sms-book-reader-tablet	runtime	gap:package-not-compatible-with-device	tablet' "$tmp/sms-tablet"
+for device in phone c67; do
+    sh "$root/android/check.sh" gaps "$device" > "$tmp/sms-$device"
+    if grep -q '^sms-book-reader' "$tmp/sms-$device"; then
+        echo "SMS reader preview rejected on $device" >&2
+        exit 1
+    fi
+done
+awk -F '\t' '
+    $1=="sms-book-reader-phone" && $2=="armeabi-v7a" && $3==$2 && $9=="7649888908c9735950c8430cf46e662df235962fc8cd2fdc2ba3fca2edf99f9e" {phone++}
+    $1=="sms-book-reader-tablet" && $2=="arm64-v8a" && $3==$2 && $9=="e46094231a9b619df23cd778da069bc72acbe7fd47bf0a0ec9ce929902e4f8e6" {c67++}
+    END {exit !(phone==1 && c67==1)}
+' "$root/android/packages.tsv"
+printf '%s\n' 'SMS reader ARM64 preview stays on the C67 phone'
+
+# A targeted request for an incompatible package must fail before provisioning.
+sh "$root/android/obligations.sh" build "$tmp/sms-approved.tsv"
+sms_digest=$(sha256sum "$tmp/sms-approved.tsv" | awk '{print $1}')
+cp "$root/tests/android-properties.sh" "$tmp/sms-getprop"
+chmod 0755 "$tmp/sms-getprop"
+for denied in sms-book-reader-tablet sms-book-reader-phone unavailable-package; do
+    if CATFOOD_TARGET=tablet CATFOOD_DEVICE_ID=synthetic-tablet CATFOOD_GETPROP="$tmp/sms-getprop" \
+       CATFOOD_ROOT="$tmp/sms-root" CATFOOD_CACHE="$tmp/sms-cache" CATFOOD_ANDROID_ONLY="$denied" \
+       CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$tmp/sms-approved.tsv" \
+       CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$sms_digest" \
+       sh "$root/android/install.sh" > "$tmp/sms-out" 2>&1; then
+        echo "targeted install reported success on tablet for $denied" >&2
+        exit 1
+    fi
+    grep -F "$denied is unavailable for device target tablet" "$tmp/sms-out" >/dev/null
+    test ! -e "$tmp/sms-root" && test ! -e "$tmp/sms-cache" || exit 1
+done
+
 # Inventory additions cannot disappear from Android delivery by omission.
 cp "$root/tools.tsv" "$tmp/tools-drift.tsv"
 cp "$root/android/delivery.tsv" "$tmp/delivery-drift.tsv"
