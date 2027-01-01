@@ -91,6 +91,37 @@ git -c advice.detachedHead=false clone -q --depth 1 --no-local "$root" "$tmp/oth
 "$root/catfood" plan-android-build "$contract" phone "$ref" > "$tmp/public.tsv"
 "$tmp/other/catfood" plan-android-build "$contract" phone "$ref" > "$tmp/other.tsv"
 cmp "$tmp/public.tsv" "$tmp/other.tsv"
+
+# Exercise the FastChat launcher from outside the checkout. Preserve its mode
+# in the source archive and keep the tablet plan independent of the phones.
+launcher="$tmp/other/catfood"
+test -x "$launcher"
+git -C "$tmp/other" archive --format=tar -o "$tmp/launcher.tar" HEAD catfood
+mkdir "$tmp/packed"
+tar -xf "$tmp/launcher.tar" -C "$tmp/packed"
+test -x "$tmp/packed/catfood"
+cmp "$launcher" "$tmp/packed/catfood"
+cat > "$tmp/fastchat.tsv" <<'EOF'
+schema	catfood-android-application-v1
+repository	isomorphisms/fastchat
+package_id	org.isomorphisms.fastchat.diskstreaming.arena
+launcher_label	FastChat live disk
+min_sdk	26
+packaging	split
+armeabi-v7a	supported
+arm64-v8a	supported
+EOF
+printf 'tablet\tTAB_P10\tarm64-v8a\trequired\tnot_run\n' > "$tmp/tablet.rows"
+printf 'phone\tMIRO_A1\tarmeabi-v7a\trequired\tnot_run\nc67\tMIRO_C67\tarm64-v8a\trequired\tnot_run\n' > "$tmp/phone.rows"
+for target in tablet phone; do
+    "$launcher" plan-android-build "$tmp/fastchat.tsv" "$target" "$ref" > "$tmp/public.tsv"
+    grep -Fx "requested_target	$target" "$tmp/public.tsv"
+    grep -Fx "source_sha	$ref" "$tmp/public.tsv"
+    grep -Fx 'launcher_label	FastChat live disk' "$tmp/public.tsv"
+    sed '1,/^target	device	abi	obligation	acceptance$/d' "$tmp/public.tsv" > "$tmp/actual.rows"
+    cmp "$tmp/$target.rows" "$tmp/actual.rows"
+done
+
 sed 's/zero & infinity$/Wegert/' "$root/android/application-labels.tsv" > "$tmp/other/android/application-labels.tsv"
 if "$tmp/other/catfood" plan-android-build "$tmp/rebrand.tsv" phone "$ref" > "$tmp/out" 2> "$tmp/err"; then
     echo 'uncommitted launcher policy authorized a rebrand' >&2; exit 1
@@ -106,4 +137,11 @@ fi
 test ! -s "$tmp/out"
 grep -F 'policy differs from Cat Food commit' "$tmp/err"
 
+# Restore the policy before removing only the launcher's execute bit.
+git -C "$tmp/other" restore --staged --worktree android/application-targets.tsv
+chmod a-x "$launcher"
+status=0
+"$launcher" plan-android-build "$tmp/fastchat.tsv" tablet "$ref" > "$tmp/out" 2> "$tmp/err" || status=$?
+test "$status" -eq 126
+test ! -s "$tmp/out"
 printf '%s\n' 'Cat Food companion plan contract: PASS (synthetic only)'
