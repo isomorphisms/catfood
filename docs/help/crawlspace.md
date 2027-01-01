@@ -13,18 +13,21 @@ The ARMv7 phone receives:
 - `~/opt/bin/crawlspace-bootstrap`, the Cat Food-owned post-reboot bootstrap helper;
 - Termux `android-tools` only as the runtime facility that provides `adb` for the current one-time shell-daemon start.
 
-The tablet receives the AArch64 client binary but Cat Food does not start an ADB bootstrap there while the tablet ADB boundary remains explicitly deferred.
+The C67 and TAB_P10 receive the AArch64 client. Cat Food leaves ADB bootstrap deferred on both.
 
 ## Phone use
 
-Check the current daemon first:
+Check the client and daemon on the A1.
 
 ```sh
+crawlspace --build-id
 crawlspace discover
 crawlspace identify
 ```
 
-A ready daemon must report `daemon_uid=2000`, `daemon_role=native-command-bridge`, and build ID `94f475dcad4f1661c5a638e9d24fe8fb22b3a279`. Repeated commands then go directly through Crawl Space:
+The client and daemon must both report build `5746ff366b38cc0d76b36ead4ab366a3f6f973fc`. A stale client stops bootstrap before any ADB call. Update the [runtime package](../../android/README.md#upgrading-an-installed-package) first.
+
+The same daemon must advertise `crawlspace.run-bounded.v1` and identify as `daemon_uid=2000`, `daemon_authority=shell`, and `daemon_role=native-command-bridge`. A ready daemon handles repeated commands directly.
 
 ```sh
 crawlspace run /system/bin/id
