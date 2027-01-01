@@ -2,6 +2,15 @@
 # The caller supplies its verified Cat Food root.
 catfood_repository_aliases=$root/repository-aliases.tsv
 
+# Experiments pin these sources together. The branch feed must never move a
+# detached experiment checkout or require private access to provision a host.
+set_repository_feed() {
+    case $1 in
+        gym|pauly-shore|flexible-pipes) repository_feed=acquire-only ;;
+        *) repository_feed=workbench ;;
+    esac
+}
+
 validate_repository_aliases() {
     awk -F '\t' '
         /^[[:space:]]*($|#)/ { next }

@@ -87,6 +87,40 @@ export PATH CATFOOD_ROOT CATFOOD_MANIFEST CATFOOD_CHECKOUTS
 CATFOOD_ROOT=$workspace
 CATFOOD_MANIFEST=$work/tools.tsv
 CATFOOD_CHECKOUTS=$work/checkouts.tsv
+(
+    # Exercise the production identities with local Git fixtures. The branch
+    # feed and its remote probe must never clone or update these sources.
+    export CATFOOD_TARGET=container GIT_ALLOW_PROTOCOL=file
+    CATFOOD_CHECKOUTS=$work/experiments-checkouts.tsv
+    awk '$1=="gym" || $1=="pauly-shore" || $1=="flexible-pipes"' "$root/tools.tsv" > "$CATFOOD_MANIFEST"
+    sh "$root/check-manifest.sh" --remote > "$work/remote.log"
+    "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 > "$work/optional.log" 2>&1
+    pinned=$(git -C "$CATFOOD_TEST_SEED" rev-parse HEAD)
+    for project in gym pauly-shore flexible-pipes; do
+        case $project in gym) owner=fuego-ironworks ;; *) owner=isomorphisms ;; esac
+        url=https://github.com/$owner/$project.git
+        grep -Fx "$project $url $project none" "$CATFOOD_MANIFEST" >/dev/null
+        grep -E "^$project +acquire-only \(remote unchecked\)" "$work/remote.log" >/dev/null
+        checkout=$workspace/$project
+        test ! -e "$checkout"
+        if sh "$root/catfood" where "$project" >/dev/null 2>&1; then exit 1; fi
+        git clone -q "$CATFOOD_TEST_SEED" "$checkout"
+        git -C "$checkout" checkout -q --detach "$pinned"
+        git -C "$checkout" remote set-url origin "https://github.com/isomorphisms/$project.git"
+        sh "$root/catfood" register "$project" test "$checkout" >/dev/null
+        test "$(sh "$root/catfood" where "$project")" = "$(printf '%s\ttest\t%s' "$project" "$checkout")"
+        sh "$root/catfood" acquire "$project" "$pinned" "$checkout" workbench > "$work/$project.tsv"
+        grep -Fx "$(printf 'repository\t%s' "${url%.git}")" "$work/$project.tsv" >/dev/null
+    done
+    "$stage_one" "$root/update-tools.ysh" "$workspace" 1 "$CATFOOD_MANIFEST" 0 >> "$work/optional.log" 2>&1
+    for project in gym pauly-shore flexible-pipes; do
+        checkout=$workspace/$project
+        test "$(git -C "$checkout" rev-parse --abbrev-ref HEAD)" = HEAD
+        test "$(git -C "$checkout" rev-parse HEAD)" = "$pinned"
+        git -C "$checkout" remote set-url origin "https://github.com/unrelated/$project.git"
+        if sh "$root/catfood" where "$project" >/dev/null 2>&1; then exit 1; fi
+    done
+)
 printf 'ib\thttps://github.com/dilapidated-shed/ib.git\tib\tnone\n' > "$CATFOOD_MANIFEST"
 
 sh "$root/catfood" register ib workbench "$workspace/ib" >/dev/null

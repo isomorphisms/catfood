@@ -228,6 +228,18 @@ $closure_keys
 EOF
 )
 
+# A fresh top-level checkout must materialize the committed line endings.
+# Ithon, for example, declares eol=crlf for LF batch files. Git considers
+# either version clean, but only the latter matches the pinned blob.
+source_closure_first_checkout() (
+    closure_attributes=$1/.git/info/attributes
+    mkdir -p "$1/.git/info" || return 1
+    set -C
+    printf '* -text !eol\n' > "$closure_attributes" || return 1
+    trap 'rm -f "$closure_attributes"' EXIT HUP INT TERM
+    source_closure_git -C "$1" -c submodule.recurse=false checkout -q --detach "$2" >&2
+)
+
 source_closure_acquire() (
     closure_tool=$1
     closure_commit=$2
@@ -256,7 +268,7 @@ source_closure_acquire() (
         source_closure_git -C "$closure_destination" remote add origin "$closure_repository" || return 1
         source_closure_git -C "$closure_destination" -c fetch.recurseSubmodules=false fetch --depth=1 --no-tags origin "$closure_commit" >&2 || return 1
         source_closure_git -C "$closure_destination" cat-file -e "$closure_commit^{commit}" || return 1
-        source_closure_git -C "$closure_destination" -c submodule.recurse=false checkout -q --detach "$closure_commit" >&2 || return 1
+        source_closure_first_checkout "$closure_destination" "$closure_commit" || return 1
     fi
     source_closure_checkout "$closure_destination" "$closure_repository" "$closure_commit" || return 1
     closure_work=$(mktemp -d)

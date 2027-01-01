@@ -13,7 +13,8 @@ XDG_CONFIG_HOME=$work/config
 export CATFOOD_ROOT CATFOOD_PREFIX CATFOOD_MANIFEST CATFOOD_REQUIRE_AMAZON_JOBS XDG_CONFIG_HOME
 bin=$CATFOOD_ROOT/bin
 mkdir -p "$bin"
-: > "$CATFOOD_MANIFEST"
+# The ordinary host needs no pinned experiment checkouts.
+awk '$1=="gym" || $1=="pauly-shore" || $1=="flexible-pipes"' "$root/tools.tsv" > "$CATFOOD_MANIFEST"
 
 # All unrelated command-presence and exit-only probes pass in this fixture.
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$work/present"
@@ -60,6 +61,9 @@ expect_failure() {
 
 doctor || { cat "$work/doctor.log" >&2; exit 1; }
 grep -F 'cat food workbench is ready' "$work/doctor.log" >/dev/null
+for name in gym pauly-shore flexible-pipes; do
+    grep -E "^$name +acquire-only \(not installed\)" "$work/doctor.log" >/dev/null
+done
 for name in lua grease fieldmouse nhtsa-vin; do
     printf '7\n' > "$bin/$name.status"
     expect_failure "$name with correct output and exit 7" 'command exited 7'
