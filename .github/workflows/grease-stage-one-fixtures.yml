@@ -127,7 +127,13 @@ jobs:
         shell: sh
         # The other maintained checkouts are absent, so their existing
         # guarded builders return without substituting or building a fleet.
-        run: sh build-tools.sh
+        run: |
+          sh build-tools.sh
+          python_build="$CATFOOD_ROOT/.build/grease/python2"
+          grep -Eq '^CFLAGS[[:space:]]*=[[:space:]]*.*-std=gnu17([[:space:]]|$)' \
+            "$python_build/Makefile"
+          test -s "$python_build/Python/Python-ast.o"
+          test "$("$python_build/python" -V 2>&1)" = "Python 2.7.13"
       - name: Establish the maintained Grease runtime identity
         if: steps.admission.outputs.run == 'true'
         shell: sh

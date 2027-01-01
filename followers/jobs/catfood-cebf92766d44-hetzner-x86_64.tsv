@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-cebf92766d44-hetzner-x86_64
+repository	isomorphisms/catfood
+branch	fix/grease-python2-gnu17
+pr	188
+trigger_commit	cebf92766d448abedf025c71a03f55d64692deb0
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	hetzner-x86_64
+follower_arch	x86_64
+required	yes
+action	follower target for Cat Food commit cebf92766d448abedf025c71a03f55d64692deb0 on hetzner-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	runtime
+acceptance_action	sh followers/accept-x86.sh cloud
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	shared-portable
+superseded_by	catfood-1f4edcf67671-hetzner-x86_64
+follow_policy	exact
