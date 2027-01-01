@@ -30,6 +30,7 @@ az https://github.com/Ashtray-Archer/az.git az none
 ib https://github.com/dilapidated-shed/ib.git ib recursive
 internetarchive https://github.com/dilapidated-shed/internetarchive.git internetarchive none
 bookreader https://github.com/dilapidated-shed/bookreader.git bookreader none
+sms-book-reader https://github.com/Ashtray-Archer/sms-book-reader.git feature/go-mock-reader none
 harvest-images-from-pdf https://github.com/dilapidated-shed/harvest-images-from-pdf.git harvest-images-from-pdf none
 ddg https://github.com/dilapidated-shed/ddg.git develop recursive
 chawan https://github.com/dilapidated-shed/chawan.git chawan recursive

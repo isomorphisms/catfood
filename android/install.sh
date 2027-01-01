@@ -36,6 +36,18 @@ CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACK
         exit 3
     }
 
+# Explicit package requests must name an eligible entry. A full feed may
+# skip incompatible rows, but that same skip cannot satisfy a named install.
+if [ -n "${CATFOOD_ANDROID_ONLY:-}" ]; then
+    if ! awk -F '\t' -v lane="$delivery_target" '
+        $1==ENVIRON["CATFOOD_ANDROID_ONLY"] && $2==lane {found=1}
+        END {exit !found}
+    ' "$packages" || ! catfood_android_package_allowed "$CATFOOD_ANDROID_ONLY" "$target"; then
+        printf '%s is unavailable for device target %s; no package effects\n' "$CATFOOD_ANDROID_ONLY" "$target" >&2
+        exit 3
+    fi
+fi
+
 abi=$(catfood_android_getprop ro.product.cpu.abi)
 if [ "$abi" != "$expected_abi" ]; then
     printf 'Cat Food %s delivery requires ABI %s; found %s\n' "$target" "$expected_abi" "$abi" >&2
@@ -640,7 +652,11 @@ EOF_ROW
     rollback=
 done
 
-printf '\nCat Food %s installed all currently published packages.\n' "$target"
+if [ -n "${CATFOOD_ANDROID_ONLY:-}" ]; then
+    printf '\nCat Food %s verified package %s.\n' "$target" "$CATFOOD_ANDROID_ONLY"
+else
+    printf '\nCat Food %s finished processing compatible packages.\n' "$target"
+fi
 unresolved=$(CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
     sh "$root/android/check.sh" gaps "$target")
 if [ -n "$unresolved" ]; then

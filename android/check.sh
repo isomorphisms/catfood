@@ -438,6 +438,9 @@ validate_evidence() {
             predecessor:14b893293e7340bef7c88441a7b9f28e44c9165690a21e1a3a85f40d6180cc4a)
                 # c631b81d867a, before the tablet build target was added.
                 previous_profile=f132b3e965b1142f7ab176e05efa8c80b6ed514064cf4354732140388aad3f0c ;;
+            predecessor:8cc7e6eb1d61bba1da3d73e18edfd77fbbf3366deee131832af4ef91c99614f4)
+                # 5e1b1464299d, before explicit package selection rejected ineligible targets.
+                previous_profile=7fe6ac19f624f47cfc608a937e82fe0302830b40a242124d919bbb57a967afe4 ;;
             predecessor:916b152a4b39055c61ffe972addbc1d457c75741a97d4528dffd94a1cff3a8ce)
                 # 7a3b022bd531
                 previous_profile=7fe6ac19f624f47cfc608a937e82fe0302830b40a242124d919bbb57a967afe4 ;;
