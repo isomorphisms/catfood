@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-3c7c347a5d7b-c67
+repository	isomorphisms/catfood
+branch	android/h264-c67-plan
+pr	187
+trigger_commit	3c7c347a5d7bb91d3a4705d030b8990ec1082160
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	c67
+follower_arch	aarch64
+required	yes
+action	follower target for Cat Food commit 3c7c347a5d7bb91d3a4705d030b8990ec1082160 on c67; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	physical-device
+acceptance_action	./catfood && sh android/check.sh gaps c67
+state	pending
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	android-artifact-and-device
+superseded_by	-
+follow_policy	exact
