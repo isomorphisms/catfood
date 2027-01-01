@@ -9,22 +9,25 @@ import zipfile
 import json
 import time
 from pathlib import Path
-from builtins import ValueError, globals
+from builtins import ValueError, FileNotFoundError, globals, isinstance, dict, list
 
 ICK ∈ str ← "e3c2a40b4edafc4d9caca55d1f7c094e6aab9589"
 ITHON ∈ str ← "d6e83969f82512e920fb17b44326cb54f31d015c"
 GREASE_SOURCE ∈ str ← "8bad10b21e0fe7fc93e851d705dc9b63dbf9d8fd"
 GREASE_ARTIFACT ∈ int ← 12192502970
 GREASE_RUN ∈ int ← 38206821183
+GREASE_ATTEMPT ∈ int ← 2
 GREASE_ARCHIVE ∈ str ← "295329ec3bb419d90364fcb5937eafe4306b03f68b7aaa63089dadde8082ffb5"
 GREASE_EXECUTABLE ∈ str ← "7e31cd05b7a9d8fb2a4a9e003a7f3fcb0159138506d17f0fb28da8cbe22aa85c"
 
-def verify_owner(artifact ∈ dict[str, object], owner_run ∈ dict[str, object], inherited ∈ str, now ∈ str) → None:
+def verify_artifact(artifact ∈ dict[str, object], now ∈ str) → None:
+    if not isinstance(artifact, dict):
+        raise ValueError("Missing Grease artifact metadata")
     artifact_id ∈ int ← artifact.get("id", 0)
     expired ∈ bool ← artifact.get("expired", True)
     archive_digest ∈ str ← artifact.get("digest", "")
     artifact_name ∈ str ← artifact.get("name", "")
-    if artifact_id != GREASE_ARTIFACT:
+    if type(artifact_id) != int or artifact_id != GREASE_ARTIFACT:
         raise ValueError("Grease artifact identity mismatch")
     expiration ∈ int ← 0
     try:
@@ -32,7 +35,7 @@ def verify_owner(artifact ∈ dict[str, object], owner_run ∈ dict[str, object]
     except ValueError:
         raise ValueError("Grease owner artifact is expired or lacks expiry")
     instant ∈ int ← int(time.strftime("%Y%m%d%H%M%S", time.strptime(now, "%Y-%m-%dT%H:%M:%SZ")))
-    if expired != False or expiration <= instant:
+    if type(expired) != bool or expired or expiration <= instant:
         raise ValueError("Grease owner artifact is expired or lacks expiry")
     if archive_digest != "sha256:" + GREASE_ARCHIVE:
         raise ValueError("Grease owner archive digest mismatch")
@@ -40,20 +43,28 @@ def verify_owner(artifact ∈ dict[str, object], owner_run ∈ dict[str, object]
         raise ValueError("Grease owner artifact name mismatch")
     empty ∈ dict[str, object] ← {}
     workflow ∈ dict[str, object] ← artifact.get("workflow_run", empty)
+    if not isinstance(workflow, dict):
+        raise ValueError("Grease artifact run or source mismatch")
     run_id ∈ int ← workflow.get("id", 0)
     source ∈ str ← workflow.get("head_sha", "")
     repository_id ∈ int ← workflow.get("repository_id", 0)
-    if run_id != GREASE_RUN or source != GREASE_SOURCE or repository_id != 1335369896:
+    if (type(run_id) != int or run_id != GREASE_RUN or source != GREASE_SOURCE or
+        type(repository_id) != int or repository_id != 1335369896):
         raise ValueError("Grease artifact run or source mismatch")
+
+def verify_owner_run(owner_run ∈ dict[str, object]) → None:
+    if not isinstance(owner_run, dict):
+        raise ValueError("Missing Grease owner run metadata")
     qualified_id ∈ int ← owner_run.get("id", 0)
+    attempt ∈ int ← owner_run.get("run_attempt", 0)
     qualified_source ∈ str ← owner_run.get("head_sha", "")
     status ∈ str ← owner_run.get("status", "")
     conclusion ∈ str ← owner_run.get("conclusion", "")
     path ∈ str ← owner_run.get("path", "")
-    if qualified_id != GREASE_RUN or qualified_source != GREASE_SOURCE or status != "completed" or conclusion != "success" or path != ".github/workflows/grease-receipt.yml":
+    if (type(qualified_id) != int or qualified_id != GREASE_RUN or
+        type(attempt) != int or attempt != GREASE_ATTEMPT or qualified_source != GREASE_SOURCE or
+        status != "completed" or conclusion != "success" or path != ".github/workflows/grease-receipt.yml"):
         raise ValueError("Grease owner runtime qualification is not successful")
-    if inherited != "5651cf97a1b5042f24f14112a7ade9a1518eb0bc":
-        raise ValueError("Grease inherited source pin mismatch")
 
 def digest(data ∈ bytes) → str:
     value ∈ str ← hashlib.sha256(data).hexdigest()
@@ -99,36 +110,64 @@ def acquire_grease(work ∈ str) → None:
     require_host(work)
     acquire_grease_payload(work)
 
-def acquire_grease_payload(work ∈ str) → None:
-    archive ∈ str ← work + "/provision/grease.zip"
-    artifact ∈ dict[str, object] ← json.loads(run(["gh", "api", "/repos/dilapidated-shed/grease/actions/artifacts/" + str(GREASE_ARTIFACT)], work, work + "/provision/grease-metadata"))
-    owner_run ∈ dict[str, object] ← json.loads(run(["gh", "api", "/repos/dilapidated-shed/grease/actions/runs/" + str(GREASE_RUN)], work, work + "/provision/grease-owner-run"))
-    tree ∈ dict[str, object] ← json.loads(run(["gh", "api", "/repos/dilapidated-shed/grease/git/trees/" + GREASE_SOURCE], work, work + "/provision/grease-owner-source"))
-    inherited ∈ str ← ""
+def inherited_source(tree ∈ dict[str, object]) → str:
+    if not isinstance(tree, dict) or not isinstance(tree.get("tree"), list):
+        raise ValueError("Incomplete Grease owner source tree")
+    truncated ∈ bool ← tree.get("truncated", True)
+    if type(truncated) != bool or truncated:
+        raise ValueError("Incomplete Grease owner source tree")
+    links ∈ list[str] ← []
     entries ∈ list[dict[str, str]] ← tree.get("tree")
     for entry in entries:
-        entry_path ∈ str ← entry["path"]
-        entry_mode ∈ str ← entry["mode"]
-        if entry_path == "source" and entry_mode == "160000":
-            inherited ← str(entry["sha"])
+        if not isinstance(entry, dict):
+            raise ValueError("Incomplete Grease owner source tree")
+        entry_path ∈ str ← entry.get("path", "")
+        if entry_path == "source":
+            entry_mode ∈ str ← entry.get("mode", "")
+            entry_type ∈ str ← entry.get("type", "")
+            if entry_mode != "160000" or entry_type != "commit":
+                raise ValueError("Wrong Grease source gitlink")
+            links.append(str(entry.get("sha", "")))
+    if len(links) != 1:
+        raise ValueError("Expected exactly one Grease source gitlink")
+    if links[0] != "5651cf97a1b5042f24f14112a7ade9a1518eb0bc":
+        raise ValueError("Grease inherited source pin mismatch")
+    return links[0]
+
+def owner_api(work ∈ str, endpoint ∈ str, stage ∈ str) → str:
+    try:
+        return run(["gh", "api", "/repos/dilapidated-shed/grease/" + endpoint], work, work + "/provision/grease-" + stage)
+    except FileNotFoundError:
+        raise ValueError("Missing gh command for Grease artifact " + str(GREASE_ARTIFACT))
+    except ValueError:
+        raise ValueError("Grease artifact " + str(GREASE_ARTIFACT) + " unavailable at " + stage)
+
+def acquire_grease_payload(work ∈ str) → None:
+    archive ∈ str ← work + "/provision/grease.zip"
+    endpoint ∈ str ← "actions/artifacts/" + str(GREASE_ARTIFACT)
+    artifact ∈ dict[str, object] ← json.loads(owner_api(work, endpoint, "metadata"))
     now ∈ str ← time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    verify_owner(artifact, owner_run, inherited, now)
-    run(["gh", "api", "/repos/dilapidated-shed/grease/actions/artifacts/" + str(GREASE_ARTIFACT) + "/zip"], work, work + "/provision/grease-download")
+    verify_artifact(artifact, now)
+    owner_run ∈ dict[str, object] ← json.loads(owner_api(work, "actions/runs/" + str(GREASE_RUN) + "/attempts/" + str(GREASE_ATTEMPT), "owner-run"))
+    verify_owner_run(owner_run)
+    tree ∈ dict[str, object] ← json.loads(owner_api(work, "git/trees/" + GREASE_SOURCE, "owner-source"))
+    inherited ∈ str ← inherited_source(tree)
+    owner_api(work, endpoint + "/zip", "download")
     Path(archive).write_bytes(Path(work + "/provision/grease-download/stdout.bin").read_bytes())
     archive_hash ∈ str ← digest(Path(archive).read_bytes())
     if archive_hash != GREASE_ARCHIVE:
         raise ValueError("Pinned Grease archive digest mismatch")
-    zip ∈ object ← zipfile.ZipFile(archive)
-    members ∈ list[str] ← zip.namelist()
-    selected ∈ list[str] ← []
-    for member in members:
-        if member.endswith("/ysh") or member == "ysh":
-            selected.append(member)
-    if len(selected) != 1:
-        raise ValueError("Pinned Grease archive has no unique runtime executable")
     executable ∈ str ← work + "/profile/grease-runtime/ysh"
-    Path(executable).parent.mkdir(parents=True, exist_ok=True)
-    Path(executable).write_bytes(zip.read(selected[0]))
+    with zipfile.ZipFile(archive) as package:
+        members ∈ list[str] ← package.namelist()
+        selected ∈ list[str] ← []
+        for member in members:
+            if member.endswith("/ysh") or member == "ysh":
+                selected.append(member)
+        if len(selected) != 1:
+            raise ValueError("Pinned Grease archive has no unique runtime executable")
+        Path(executable).parent.mkdir(parents=True, exist_ok=True)
+        Path(executable).write_bytes(package.read(selected[0]))
     if digest(Path(executable).read_bytes()) != GREASE_EXECUTABLE:
         raise ValueError("Grease runtime executable digest mismatch")
     Path(executable).chmod(493)
@@ -136,8 +175,14 @@ def acquire_grease_payload(work ∈ str) → None:
     launcher ∈ str ← work + "/profile/bin/grease"
     write(launcher, "#!" + executable + "\nsetglobal ENV.ASAN_OPTIONS = 'detect_leaks=0'\nexec " + executable + ' "$@"\n')
     Path(launcher).chmod(493)
-    run([launcher, "-c", "write -- rhs-runtime"], work, work + "/provision/grease-smoke")
-    write(work + "/profile/grease.tsv", "source\t" + GREASE_SOURCE + "\ninherited_source\t" + inherited + "\nartifact\t" + str(GREASE_ARTIFACT) + "\nowner_run\t" + str(GREASE_RUN) + "\nexpires_at\t" + str(artifact["expires_at"]) + "\narchive_sha256\t" + archive_hash + "\nexecutable_sha256\t" + digest(Path(executable).read_bytes()) + "\n")
+    smoke ∈ str ← run([launcher, "-c", "write -- rhs-runtime"], work, work + "/provision/grease-smoke")
+    if smoke != "rhs-runtime\n":
+        raise ValueError("Grease smoke output mismatch")
+    record ∈ str ← "source\t" + GREASE_SOURCE + "\ninherited_source\t" + inherited
+    record ← record + "\nartifact\t" + str(GREASE_ARTIFACT) + "\nowner_run\t" + str(GREASE_RUN)
+    record ← record + "\nrun_attempt\t" + str(GREASE_ATTEMPT) + "\nexpires_at\t" + str(artifact["expires_at"])
+    record ← record + "\narchive_sha256\t" + archive_hash + "\nexecutable_sha256\t" + digest(Path(executable).read_bytes())
+    write(work + "/profile/grease.tsv", record + "\n")
     print("Pinned Grease owner runtime acquired and smoke-executed")
 
 # These revisions are set by the pinned AI-CI grease-fixtures action.
@@ -165,9 +210,12 @@ def verify_build(record ∈ str, executable ∈ bytes) → None:
             key ← "icky_dmd_revision"
         if str(facts.get(key, "")) != SOURCES[owner]:
             raise ValueError("Wrong Grease build source for " + owner)
-    for component in ["stage_zero", "compiler", "phobos", "executable"]:
+    components ∈ list[str] ← ["stage_zero", "compiler", "phobos", "executable"]
+    for component in components:
         if not re.fullmatch("[a-f0-9]{64}", facts.get(component + "_sha256", "")):
             raise ValueError("Missing or malformed Grease digest for " + component)
+    if len(facts) != 1 + len(SOURCES) + len(components):
+        raise ValueError("Unexpected field in Grease source-build record")
     if facts["executable_sha256"] != digest(executable):
         raise ValueError("Grease executable changed after the recorded build")
 
@@ -217,12 +265,12 @@ def provision(work ∈ str, source_build ∈ bool) → None:
     require_host(work)
     verify_source(work, "ick", ICK)
     verify_source(work, "ithon", ITHON)
-    run(["sudo", "apt-get", "update"], work, work + "/provision/apt-update")
-    run(["sudo", "apt-get", "install", "-y", "build-essential", "flex", "bison", "texinfo", "libgmp-dev", "libmpfr-dev", "libmpc-dev", "libisl-dev", "libzstd-dev", "binutils-aarch64-linux-gnu", "gcc-aarch64-linux-gnu", "libc6-dev-arm64-cross", "qemu-user", "python3-venv"], work, work + "/provision/apt-install")
     if source_build:
         acquire_source_build(work)
     else:
         acquire_grease_payload(work)
+    run(["sudo", "apt-get", "update"], work, work + "/provision/apt-update")
+    run(["sudo", "apt-get", "install", "-y", "build-essential", "flex", "bison", "texinfo", "libgmp-dev", "libmpfr-dev", "libmpc-dev", "libisl-dev", "libzstd-dev", "binutils-aarch64-linux-gnu", "gcc-aarch64-linux-gnu", "libc6-dev-arm64-cross", "qemu-user", "python3-venv"], work, work + "/provision/apt-install")
     acquire_model(work)
     # Existing owner materializer is inherited bootstrap source.
     run(["sh", work + "/ick/ick/materialize.sh", work + "/ick/gcc", work + "/ick-source"], work, work + "/provision/materialize")
