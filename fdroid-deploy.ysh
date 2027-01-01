@@ -30,7 +30,8 @@ Preview computes the change without pushing or creating a merge request.
 Existing submission branches are never rewritten.
 Defaults: black-ballers/share-freely -> fdroid/fdroiddata:master.
 
-Authentication: set GITLAB_TOKEN or save the token in
+Preview uses public GitLab API requests without a token.
+For submission, set GITLAB_TOKEN or save the token in
 ~/.config/fdroid-gitlab/token.
 USAGE
 }
@@ -60,10 +61,16 @@ load_token() {
 }
 
 gitlab_get() {
-    curl -fsS \
-        --header "PRIVATE-TOKEN: $token" \
-        --header 'Accept: application/json' \
-        "$GITLAB_API$1"
+    if [ -n "$token" ]; then
+        curl -fsS \
+            --header "PRIVATE-TOKEN: $token" \
+            --header 'Accept: application/json' \
+            "$GITLAB_API$1"
+    else
+        curl -fsS \
+            --header 'Accept: application/json' \
+            "$GITLAB_API$1"
+    fi
 }
 
 api_post() {
@@ -219,7 +226,6 @@ need curl
 need jq
 need ithon
 
-token=$(load_token)
 metadata=$1
 shift
 app_id=
@@ -260,6 +266,14 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
+
+# Public preview only reads public projects. Keep deployment authenticated.
+if [ "$preview" = yes ]; then
+    token=''
+else
+    token=$(load_token)
+    [ -n "$token" ] || { echo "fdroid-deploy: empty GitLab token" >&2; exit 2; }
+fi
 
 [ -f "$metadata" ] && [ ! -L "$metadata" ] || {
     printf 'fdroid-deploy: metadata file not found: %s\n' "$metadata" >&2

@@ -104,13 +104,27 @@ reject "$runtime" fdroid-deploy.ysh "$review/bad.yml"
 touch "$temp/private"
 expected='Expected a public fork'
 reject "$runtime" fdroid-deploy.ysh "$metadata"
+reject "$runtime" fdroid-deploy.ysh "$metadata" --preview
 rm "$temp/private"
 expected='invalid app ID'
 reject "$runtime" fdroid-deploy.ysh "$metadata" --app-id ../escape
+setglobal ENV.FDROID_GITLAB_TOKEN_FILE = "$temp/token"
+setglobal ENV.GITLAB_TOKEN = ''
+expected='no GitLab token'
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+touch "$temp/token"
+expected='empty GitLab token'
+reject "$runtime" fdroid-deploy.ysh "$metadata"
+rm "$temp/token"
+echo '' > "$temp/log"
 "$runtime" fdroid-deploy.ysh "$metadata" --preview
+setglobal ENV.GITLAB_TOKEN = 'fixture'
+"$runtime" fdroid-deploy.ysh "$metadata" --preview
+if grep -E 'PRIVATE-TOKEN|request POST' "$temp/log"; then exit 1; fi
 test "$(git -C "$fork" branch --list --format='%(refname:short)')" = master
 test ! -f "$temp/mr"
 "$runtime" fdroid-deploy.ysh "$metadata"
+grep -F "PRIVATE-TOKEN: fixture" "$temp/log" >/dev/null
 var ref = "refs/heads/submit/$app"
 var original = $(git -C "$fork" rev-parse "$ref")
 var paths = $(git -C "$fork" ls-tree -r --name-only "$original")
