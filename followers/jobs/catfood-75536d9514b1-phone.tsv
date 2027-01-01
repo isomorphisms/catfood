@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-75536d9514b1-phone
+repository	isomorphisms/catfood
+branch	sun/amazon-shopping-260-20261030
+pr	155
+trigger_commit	75536d9514b1842b19cd7589262960edbf7d53cf
+leader_platform	github-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	phone
+follower_arch	armv7
+required	yes
+action	follower target for Cat Food commit 75536d9514b1842b19cd7589262960edbf7d53cf on phone; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	physical-device
+acceptance_action	./catfood && sh android/check.sh gaps phone
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	android-artifact-and-device
+superseded_by	catfood-fd8d0fd68e5f-phone
+follow_policy	exact
