@@ -1,5 +1,38 @@
 # Android companion build plan (candidate v1)
 
+## Maintained native applications
+
+Flexible Pipes runs these commands on the build host for each registered package.
+The application supplies its tracked contract at the requested source commit.
+Crystal has four packages. Each material needs its own plan and output map.
+
+    ./catfood plan-maintained-android CONTRACT SOURCE_SHA > android-plan.tsv
+
+This command starts at the primary phone and requests split packaging.
+Build each required row. Record the APKs in the same two-column UTF-8 map
+that AICI consumes. Its header is `target` and `apk`, separated by a tab.
+Each row names a target and the absolute path to its signed APK.
+
+    ./catfood check-maintained-android CONTRACT SOURCE_SHA android-plan.tsv apk-map.tsv
+
+The checker uses the workbench Ithon command (`ITHON` or `ithon` on PATH)
+and GNU readelf. It replays the full plan, checks exact target coverage and
+inspects the stripped native libraries. For two supported ABIs it requires
+both a phone APK and a C67 APK. Unresolved compatibility blocks success.
+An explicitly incompatible C67 stays visible in the plan and must have no APK
+row. The primary phone must always be supported.
+
+The coverage report binds the plan and APK digests. Pass those same bytes to
+the independent AICI checks for source, package identity, signing and companion
+acceptance. Keep publication and physical acceptance separate. Adding a label
+here does not register a recipe in Flexible Pipes or publish a package.
+
+On a Linux x86-64 build host with `ANDROID_NDK_HOME` set, run
+`ithon tests/android-maintained.pi` from this repository's root to exercise
+the guard with unsigned ZIP fixtures containing stripped NDK stubs.
+
+## Explicit requests and diagnostics
+
 Cat Food owns the target and companion policy; the application repository owns its
 requirements. This operation makes an immutable, read-only plan and never builds,
 packages, installs, publishes, or claims physical hardware acceptance.

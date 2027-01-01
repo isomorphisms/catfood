@@ -45,6 +45,11 @@ jobs:
       - name: Exercise profile lookup and pre-command request controls
         if: steps.admission.outputs.run == 'true'
         run: .ithon/ithon tests/android-profile.pi --ithon "$PWD/.ithon/ithon"
+      - name: Reject missing or mismatched maintained phone outputs
+        if: steps.admission.outputs.run == 'true'
+        env:
+          ITHON: ${{ github.workspace }}/.ithon/ithon
+        run: .ithon/ithon tests/android-maintained.pi
       - name: Record direct validation
         if: steps.admission.outputs.run == 'true'
         shell: sh

@@ -1,0 +1,25 @@
+schema	aici-follower-job-v1
+job_id	catfood-9a969aa19d58-container-x86_64
+repository	isomorphisms/catfood
+branch	android/maintained-native-pair
+pr	199
+trigger_commit	9a969aa19d581af947304d84f4f4999c84a9175b
+leader_platform	container-x86_64
+leader_arch	x86_64
+leader_evidence	-
+artifact	-
+artifact_sha256	-
+follower_platform	container-x86_64
+follower_arch	x86_64
+required	yes
+action	leader target for Cat Food commit 9a969aa19d581af947304d84f4f4999c84a9175b on container-x86_64; fetch that exact commit, run the named acceptance action, and record a receipt.
+acceptance_kind	runtime
+acceptance_action	sh followers/accept-x86.sh container
+state	superseded
+last_attempt_commit	-
+blocker	-
+evidence	-
+depends_on	-
+reason	shared-portable
+superseded_by	catfood-bfdf60bb5d64-container-x86_64
+follow_policy	exact
