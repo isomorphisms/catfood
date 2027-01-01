@@ -49,6 +49,12 @@ verify_package() (
     [ "$identity" = 'Idris 2, version 0.8.0-94dfd99bd' ] || blocked "wrong compiler identity: $identity"
 )
 if [ -e "$package" ] || [ -L "$package" ]; then
+    # On reuse, validate an explicitly selected archive as well as the installation.
+    # The third argument of run is a consumer executable.
+    if [ "$operation" = install ] && [ "$#" = 3 ]; then
+        [ -f "$3" ] || blocked "supplied archive missing: $3"
+        verify_hash "$3" "$archive_sha"
+    fi
     verify_package "$package" || exit 1
 elif [ "$operation" != install ]; then
     printf 'MISSING\t%s\n' "$package"; exit 1

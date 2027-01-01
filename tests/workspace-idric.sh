@@ -43,6 +43,9 @@ compiler=$(awk -F '\t' '$1 == "READY" {print $3}' "$tmp/receipt")
 [ -x "$compiler" ]
 package=$(dirname "$(dirname "$compiler")")
 identity=$(stat -c '%d:%i' "$compiler")
+reject 'digest mismatch' "$root/catfood" workspace-idric install "$workspace" "$tmp/bad.tar.gz"
+reject 'supplied archive missing' "$root/catfood" workspace-idric install "$workspace" "$tmp/absent.tar.gz"
+"$root/catfood" workspace-idric install "$workspace" "$archive" | cmp "$tmp/receipt" -
 "$root/catfood" workspace-idric install "$workspace" > "$tmp/second"
 cmp "$tmp/receipt" "$tmp/second"
 [ "$(stat -c '%d:%i' "$compiler")" = "$identity" ]
@@ -62,9 +65,12 @@ EOF
 (cd "$consumer" && "$compiler" -o answer Main.idr)
 result=$("$root/catfood" workspace-idric run "$workspace" "$consumer/build/exec/answer" 'with space' '')
 [ "$result" = 42 ]
-if "$root/catfood" workspace-idric run "$workspace" "$consumer/build/exec/answer"; then
+# With no program arguments there are three operands, just as for an explicit install.
+# A consumer failure must reach the program, not the archive digest checker.
+if "$root/catfood" workspace-idric run "$workspace" "$consumer/build/exec/answer" 2>"$tmp/run-error"; then
     echo 'consumer failure was masked' >&2; exit 1
 fi
+if grep -F 'BLOCKED' "$tmp/run-error"; then exit 1; fi
 reject 'expected a compiled Idriç Chez executable' "$root/catfood" workspace-idric run "$workspace" "$consumer/Main.idr"
 "$root/catfood" workspace-idric doctor "$workspace" | cmp "$tmp/receipt" -
 mv "$workspace" "$tmp/relocated work space"

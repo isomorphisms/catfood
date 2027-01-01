@@ -74,3 +74,5 @@ tests/workspace-idric.sh	test	sh	Executes fresh workspace installation, reuse an
 tests/optional-csvkit.sh	test	sh	Stage-zero Android csvkit opt-in and Python 3 requirement fixtures
 workspace/jq.sh	stage-zero	sh	Installs the selected pinned JSON processor before task interpreters are available
 tests/workspace-jq.sh	test	sh	Checks isolated acquisition and semantic reuse from an empty task PATH
+ci/idric-linux-x86_64-package.sh	stage-zero	sh	Constructs the pinned compiler archive before workbench setup
+ci/idric-linux-x86_64-env.sh	stage-zero	sh	Starts the bundled Chez compiler on a clean host without a workbench
