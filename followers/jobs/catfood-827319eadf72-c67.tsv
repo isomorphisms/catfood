@@ -15,11 +15,11 @@ required	yes
 action	follower target for Cat Food commit 827319eadf72d8cc24c65a164c8f5d4109457f42 on c67; fetch that exact commit, run the named acceptance action, and record a receipt.
 acceptance_kind	physical-device
 acceptance_action	./catfood && sh android/check.sh gaps c67
-state	blocked
+state	superseded
 last_attempt_commit	-
 blocker	No authenticated MIRO C67 available for this revision. Historical device evidence stays with its original revision.
 evidence	-
 depends_on	-
 reason	shared-portable
-superseded_by	-
+superseded_by	catfood-f23de61a9158-c67
 follow_policy	exact
