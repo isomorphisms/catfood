@@ -251,32 +251,24 @@ reddit_case() {
     grep -Fq 'reddit: missing REDDIT_ACCESS_TOKEN' "$token_output"
 }
 
-catfood_migration_case() {
-    bundle_ref=$(cat "$root/bundle-source-commit") || return $?
-    case "$bundle_ref" in
-        ???????*) ;;
-        *) printf 'invalid bundle source commit: %s\n' "$bundle_ref"; return 1 ;;
-    esac
-
+catfood_migration_case() (
+    # The bundled installer is current. Only this isolated package has a
+    # historical identity and a fixed approval from ai-ci.
+    fixture_ref=4aff20c093bad5a6094ac48a9c8052f36e05a0c1
     fixture_root="$work/catfood-fixture"
-    fixture_stage="$fixture_root/stage"
-    fixture_archive="$fixture_root/fixture.tar.gz"
+    fixture_archive="$payload/fixture.tar.gz"
     manifest="$fixture_root/manifests"
-    mkdir -p "$fixture_stage/bin" "$manifest"
-    cat > "$fixture_stage/bin/grease" <<'EOF_FIXTURE'
-#!/system/bin/sh
-printf '%s\n' 'fixture-pass'
-EOF_FIXTURE
-    chmod +x "$fixture_stage/bin/grease"
-    tar_create "$fixture_archive" "$fixture_stage" || return $?
+    mkdir -p "$manifest" || return $?
     fixture_sha=$(sha256_value "$fixture_archive") || return $?
+    export CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$payload/fixture-policy.tsv"
+    export CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256=ce433383570355571474b1d971c871557c865dddcf61e4501be276772abcb41a
 
     : > "$manifest/tools.tsv"
     printf 'grease\truntime\tpackage:fixture-phone\tpackage:fixture-tablet\tlegacy-migration-fixture\n' > "$manifest/delivery.tsv"
     {
         printf '# package\ttarget\tabi\tmode\tsource\tsource_ref\tpackage_ref\turl\tsha256\tcommand\tentrypoint\tmain_class\tjni_library\tjni_property\tinstall_requires\ttermux_packages\truntime_requires\tpackage_requires\n'
-        printf 'fixture-phone\tarmeabi-v7a\tarmeabi-v7a\tarchive\tisomorphisms/catfood\t%s\t%s\thttps://invalid.example/fixture-phone.tar.gz\t%s\tgrease\tbin/grease\t-\t-\t-\ttar\t-\t-\t-\n' "$bundle_ref" "$bundle_ref" "$fixture_sha"
-        printf 'fixture-tablet\tarm64-v8a\tarm64-v8a\tarchive\tisomorphisms/catfood\t%s\t%s\thttps://invalid.example/fixture-tablet.tar.gz\t%s\tgrease\tbin/grease\t-\t-\t-\ttar\t-\t-\t-\n' "$bundle_ref" "$bundle_ref" "$fixture_sha"
+        printf 'fixture-phone\tarmeabi-v7a\tarmeabi-v7a\tarchive\tisomorphisms/catfood\t%s\t%s\thttps://invalid.example/fixture-phone.tar.gz\t%s\tgrease\tbin/grease\t-\t-\t-\ttar\t-\t-\t-\n' "$fixture_ref" "$fixture_ref" "$fixture_sha"
+        printf 'fixture-tablet\tarm64-v8a\tarm64-v8a\tarchive\tisomorphisms/catfood\t%s\t%s\thttps://invalid.example/fixture-tablet.tar.gz\t%s\tgrease\tbin/grease\t-\t-\t-\ttar\t-\t-\t-\n' "$fixture_ref" "$fixture_ref" "$fixture_sha"
     } > "$manifest/packages.tsv"
 
     package="fixture-$TARGET"
@@ -308,7 +300,8 @@ EOF_FIXTURE
     CATFOOD_ANDROID_PACKAGES="$manifest/packages.tsv" \
         sh "$installer" || return $?
 
-    [ "$($workspace/bin/grease)" = fixture-pass ] || return 1
+    result=$("$workspace/bin/grease") || return $?
+    [ "$result" = fixture-pass ] || return 1
     [ "$(cat "$workspace/bin/keep-me")" = keep ] || return 1
     for name in R Rscript edric idris2 fieldmouse icu ib-smoke ick ithon osh ysh go_down_load gdl az abe aa; do
         [ ! -e "$workspace/bin/$name" ] && [ ! -L "$workspace/bin/$name" ] || {
@@ -339,7 +332,7 @@ EOF_FIXTURE
         return 1
     }
     printf '%s\n' 'legacy migration and arbitrary-user-command protection both passed'
-}
+)
 
 powervr_case() {
     [ "${POWERVR_ENABLED:-0}" = 1 ] || { printf '%s\n' 'not selected for this target'; return 0; }

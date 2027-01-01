@@ -10,6 +10,21 @@ on:
       - 'tests/android-local-clients.sh'
       - 'android/install.sh'
       - 'android/check.sh'
+      - 'android/content.sh'
+      - 'android/obligations.sh'
+      - 'android/target.sh'
+      - 'android/application-labels.tsv'
+      - 'android/application-targets.tsv'
+      - 'android/conversation-targets.tsv'
+      - 'android/package-restrictions.tsv'
+      - 'android/packages.tsv'
+      - 'android/delivery.tsv'
+      - 'android/verify-grease-package.sh'
+      - 'tools.tsv'
+      - 'repository-aliases.tsv'
+      - 'tests/android-az-upgrade.sh'
+      - 'tests/android-properties.sh'
+      - 'tests/android-delivery.sh'
       - 'tests/android-acceptance-bundles.sh'
       - 'tests/android-acceptance-bundles-v2.sh'
       - '.github/workflows/android-device-acceptance-bundles.yml'
@@ -21,6 +36,21 @@ on:
       - 'tests/android-local-clients.sh'
       - 'android/install.sh'
       - 'android/check.sh'
+      - 'android/content.sh'
+      - 'android/obligations.sh'
+      - 'android/target.sh'
+      - 'android/application-labels.tsv'
+      - 'android/application-targets.tsv'
+      - 'android/conversation-targets.tsv'
+      - 'android/package-restrictions.tsv'
+      - 'android/packages.tsv'
+      - 'android/delivery.tsv'
+      - 'android/verify-grease-package.sh'
+      - 'tools.tsv'
+      - 'repository-aliases.tsv'
+      - 'tests/android-az-upgrade.sh'
+      - 'tests/android-properties.sh'
+      - 'tests/android-delivery.sh'
       - 'tests/android-acceptance-bundles.sh'
       - 'tests/android-acceptance-bundles-v2.sh'
       - '.github/workflows/android-device-acceptance-bundles.yml'
@@ -42,6 +72,8 @@ jobs:
       require_current_run: ${{ github.event_name == 'push' && github.ref == 'refs/heads/android/device-acceptance-bundles' }}
   build:
     needs: scope
+    outputs:
+      migration_sha: ${{ steps.migration.outputs.sha }}
     permissions:
       actions: read
       contents: read
@@ -70,20 +102,55 @@ jobs:
           sh tests/android-acceptance-bundles.sh
           sh tests/android-acceptance-bundles-v2.sh
 
+      - name: Upgrade real v4 receipts from both earlier installers
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: |
+          set -eu
+          for revision in c631b81d867a44342f8aeac5a4ac61a00c9510b6 7a3b022bd53147fb53ccbfa17e73340dd9b2a592; do
+            previous="$RUNNER_TEMP/$revision"
+            mkdir -p "$previous/android"
+            for file in install.sh check.sh content.sh obligations.sh target.sh application-targets.tsv conversation-targets.tsv application-labels.tsv; do
+              git show "$revision:android/$file" > "$previous/android/$file"
+            done
+            sh tests/android-delivery.sh --upgrade-from "$previous"
+          done
+
       - name: Build and verify both corrected self-contained bundles
         if: steps.admission.outputs.run == 'true'
         run: sh android/acceptance/build-bundles-v2.sh
 
-      - name: Exercise the Gopeed installer shipped in each archive
+      - name: Fetch the AZ history containing both previous phone and tablet scripts
         if: steps.admission.outputs.run == 'true'
-        run: sh tests/android-acceptance-bundles-v2.sh dist/device-acceptance
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Ashtray-Archer/az
+          ref: fa231dab2d0a654530d191067f531cc515bac807
+          path: _az_upgrade
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Upgrade both AZ packages on three simulated Android profiles
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: sh tests/android-az-upgrade.sh dist/device-acceptance/cache _az_upgrade
+
+      - name: Exercise Gopeed and legacy migration in both extracted archives
+        id: migration
+        if: steps.admission.outputs.run == 'true'
+        shell: sh
+        run: |
+          set -eu
+          sh tests/android-acceptance-bundles-v2.sh dist/device-acceptance
+          digest=$(sha256sum dist/device-acceptance/migration.tsv)
+          printf 'sha=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
 
       - name: Retain exact bundles
-        if: steps.admission.outputs.run == 'true'
+        if: steps.admission.outputs.run == 'true' && steps.migration.outputs.sha != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: android-device-acceptance-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
+            dist/device-acceptance/migration.tsv
             dist/device-acceptance/catfood-phone-acceptance-*.tar.gz
             dist/device-acceptance/catfood-phone-acceptance-*.tar.gz.sha256
             dist/device-acceptance/catfood-tablet-acceptance-*.tar.gz
@@ -104,13 +171,23 @@ jobs:
           name: android-device-acceptance-${{ github.sha }}
           path: release
 
-      - name: Verify retained bundle digests
+      - name: Require both migration results for the release source and bytes
         working-directory: release
+        shell: sh
+        env:
+          MIGRATION_SHA: ${{ needs.build.outputs.migration_sha }}
         run: |
           set -eu
-          for digest in *.sha256; do
-            sha256sum -c "$digest"
+          test -n "$MIGRATION_SHA"
+          printf '%s  migration.tsv\n' "$MIGRATION_SHA" | sha256sum -c -
+          for target in phone tablet; do
+            archive="catfood-$target-acceptance-$GITHUB_SHA.tar.gz"
+            sha256sum "$archive" > "$target.actual"
+            cmp "$target.actual" "$archive.sha256"
+            digest=$(cut -d ' ' -f1 "$target.actual")
+            printf 'host-migration\t%s\t%s\t%s\tPASS\n' "$target" "$GITHUB_SHA" "$digest" >> expected.tsv
           done
+          cmp expected.tsv migration.tsv
 
       - name: Publish immutable acceptance bundle pair
         env:
@@ -120,10 +197,10 @@ jobs:
           short=$(printf '%s' "$GITHUB_SHA" | cut -c1-12)
           tag="android-device-acceptance-$short"
           gh release create "$tag" \
-            release/catfood-phone-acceptance-*.tar.gz \
-            release/catfood-phone-acceptance-*.tar.gz.sha256 \
-            release/catfood-tablet-acceptance-*.tar.gz \
-            release/catfood-tablet-acceptance-*.tar.gz.sha256 \
+            "release/catfood-phone-acceptance-$GITHUB_SHA.tar.gz" \
+            "release/catfood-phone-acceptance-$GITHUB_SHA.tar.gz.sha256" \
+            "release/catfood-tablet-acceptance-$GITHUB_SHA.tar.gz" \
+            "release/catfood-tablet-acceptance-$GITHUB_SHA.tar.gz.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \

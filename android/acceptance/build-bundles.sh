@@ -48,7 +48,7 @@ IKE_TABLET_URL=https://github.com/dilapidated-shed/ike/releases/download/ike-and
 IKE_TABLET_SHA=19f01bdecd21af915c6a0e2bba203a9932e3e2155b910d04e1056ebe3028f04d
 
 CLOUD_STORAGE_REF=4be1d5a3d603154262f247581dcd76f6a4b317cd
-CLOUD_STORAGE_URL=https://raw.githubusercontent.com/isomorphisms/cloud-storage-api/4be1d5a3d603154262f247581dcd76f6a4b317cd/commands/google-drive-unzip.ysh
+CLOUD_STORAGE_URL=https://raw.githubusercontent.com/dilapidated-shed/cloud-storage-api/4be1d5a3d603154262f247581dcd76f6a4b317cd/commands/google-drive-unzip.ysh
 CLOUD_STORAGE_SHA=d8f0eee6efbee1125cc227d01448f239c4895a72d254d1a786510aae69a5f97a
 
 POWERVR_REF=7a2c75f1564dfe82fddee4e975367faf5a3720e4
@@ -71,6 +71,8 @@ stage_common() {
     cp "$root/android/acceptance/ib-mapped-index.ysh" "$stage/payload/ib-mapped-index.ysh"
     cp "$root/android/install.sh" "$stage/payload/catfood/android/install.sh"
     cp "$root/android/check.sh" "$stage/payload/catfood/android/check.sh"
+    cp "$root/android/content.sh" "$root/android/obligations.sh" "$root/android/application-labels.tsv" \
+        "$stage/payload/catfood/android/"
     cp "$root/android/target.sh" "$stage/payload/catfood/android/target.sh"
     cp "$root/android/application-targets.tsv" "$root/android/conversation-targets.tsv" "$stage/payload/catfood/android/"
     cp "$root/android/package-restrictions.tsv" "$stage/payload/catfood/android/"
@@ -105,20 +107,20 @@ REDDIT_REF=$REDDIT_REF
 POWERVR_ENABLED=0
 EOF_PHONE
 cat > "$phone/queue.tsv" <<EOF_PHONE_QUEUE
-# test\tsource\texact_ref\tevidence
-catfood_legacy_migration\tisomorphisms/catfood#46\t$bundle_ref\tphysical-device installer behavior in isolated prefix
-grease_readable_syntax\tisomorphisms/grease#12\t$GREASE_PHONE_REF\tphysical ARMv7 runtime
-grease_ib_mapped_index\tisomorphisms/grease#12\t$GREASE_PHONE_REF\tphysical ARMv7 Grease native mmap/openat/msync path
-cloud_storage_help\tisomorphisms/cloud-storage-api\t$CLOUD_STORAGE_REF\tcredential-free physical runtime parse/launch
-ike_runtime\tdilapidated-shed/ike\t$IKE_REF\tphysical ARMv7 parser/dependency/recipe shell boundary
-reddit_direct_dex_jni\tisomorphisms/idric-arm-thumb\t$REDDIT_REF\tphysical ARMv7 direct DEX/JNI execution
+# test	source	exact_ref	evidence
+catfood_legacy_migration	isomorphisms/catfood#46	$bundle_ref	physical-device installer behavior in isolated prefix
+grease_readable_syntax	isomorphisms/grease#12	$GREASE_PHONE_REF	physical ARMv7 runtime
+grease_ib_mapped_index	isomorphisms/grease#12	$GREASE_PHONE_REF	physical ARMv7 Grease native mmap/openat/msync path
+cloud_storage_help	isomorphisms/cloud-storage-api	$CLOUD_STORAGE_REF	credential-free physical runtime parse/launch
+ike_runtime	dilapidated-shed/ike	$IKE_REF	physical ARMv7 parser/dependency/recipe shell boundary
+reddit_direct_dex_jni	isomorphisms/idric-arm-thumb	$REDDIT_REF	physical ARMv7 direct DEX/JNI execution
 EOF_PHONE_QUEUE
 cat > "$phone/payloads.tsv" <<EOF_PHONE_PAYLOADS
-# file\tsource\texact_ref\tsha256\tupstream_url
-grease-armv7-termux.tar.gz\tisomorphisms/grease\t$GREASE_PHONE_REF\t$GREASE_PHONE_SHA\t$GREASE_PHONE_URL
-reddit-phone.tar.gz\tisomorphisms/idric-arm-thumb\t$REDDIT_REF\t$REDDIT_PHONE_SHA\t$REDDIT_PHONE_URL
-ike-phone-armeabi-v7a.tar.gz\tdilapidated-shed/ike\t$IKE_REF\t$IKE_PHONE_SHA\t$IKE_PHONE_URL
-google-drive-unzip.ysh\tisomorphisms/cloud-storage-api\t$CLOUD_STORAGE_REF\t$CLOUD_STORAGE_SHA\t$CLOUD_STORAGE_URL
+# file	source	exact_ref	sha256	upstream_url
+grease-armv7-termux.tar.gz	isomorphisms/grease	$GREASE_PHONE_REF	$GREASE_PHONE_SHA	$GREASE_PHONE_URL
+reddit-phone.tar.gz	isomorphisms/idric-arm-thumb	$REDDIT_REF	$REDDIT_PHONE_SHA	$REDDIT_PHONE_URL
+ike-phone-armeabi-v7a.tar.gz	dilapidated-shed/ike	$IKE_REF	$IKE_PHONE_SHA	$IKE_PHONE_URL
+google-drive-unzip.ysh	isomorphisms/cloud-storage-api	$CLOUD_STORAGE_REF	$CLOUD_STORAGE_SHA	$CLOUD_STORAGE_URL
 EOF_PHONE_PAYLOADS
 
 cp "$cache/grease-tablet.tar.gz" "$tablet/payload/grease-aarch64-termux.tar.gz"
@@ -148,21 +150,21 @@ POWERVR_SHA256=$POWERVR_TABLET_SHA
 POWERVR_REF=$POWERVR_REF
 EOF_TABLET
 cat > "$tablet/queue.tsv" <<EOF_TABLET_QUEUE
-# test\tsource\texact_ref\tevidence
-catfood_legacy_migration\tisomorphisms/catfood#46\t$bundle_ref\tphysical-device installer behavior in isolated prefix
-grease_readable_syntax\tisomorphisms/grease#14\t$GREASE_TABLET_REF\tphysical AArch64 runtime
-cloud_storage_help\tisomorphisms/cloud-storage-api\t$CLOUD_STORAGE_REF\tcredential-free physical runtime parse/launch
-ike_runtime\tdilapidated-shed/ike\t$IKE_REF\tphysical AArch64 parser/dependency/recipe shell boundary
-reddit_direct_dex_jni\tisomorphisms/idric-arm-thumb\t$REDDIT_REF\tphysical AArch64 direct DEX/JNI execution
-powervr_vendor_driver\tisomorphisms/idris-shader-backend\t$POWERVR_REF\tphysical tablet vendor EGL/GLES execution only
+# test	source	exact_ref	evidence
+catfood_legacy_migration	isomorphisms/catfood#46	$bundle_ref	physical-device installer behavior in isolated prefix
+grease_readable_syntax	isomorphisms/grease#14	$GREASE_TABLET_REF	physical AArch64 runtime
+cloud_storage_help	isomorphisms/cloud-storage-api	$CLOUD_STORAGE_REF	credential-free physical runtime parse/launch
+ike_runtime	dilapidated-shed/ike	$IKE_REF	physical AArch64 parser/dependency/recipe shell boundary
+reddit_direct_dex_jni	isomorphisms/idric-arm-thumb	$REDDIT_REF	physical AArch64 direct DEX/JNI execution
+powervr_vendor_driver	isomorphisms/idris-shader-backend	$POWERVR_REF	physical tablet vendor EGL/GLES execution only
 EOF_TABLET_QUEUE
 cat > "$tablet/payloads.tsv" <<EOF_TABLET_PAYLOADS
-# file\tsource\texact_ref\tsha256\tupstream_url
-grease-aarch64-termux.tar.gz\tisomorphisms/grease\t$GREASE_TABLET_REF\t$GREASE_TABLET_SHA\t$GREASE_TABLET_URL
-reddit-tablet.tar.gz\tisomorphisms/idric-arm-thumb\t$REDDIT_REF\t$REDDIT_TABLET_SHA\t$REDDIT_TABLET_URL
-ike-tablet-arm64-v8a.tar.gz\tdilapidated-shed/ike\t$IKE_REF\t$IKE_TABLET_SHA\t$IKE_TABLET_URL
-google-drive-unzip.ysh\tisomorphisms/cloud-storage-api\t$CLOUD_STORAGE_REF\t$CLOUD_STORAGE_SHA\t$CLOUD_STORAGE_URL
-powervr-runner-tablet-arm64-v8a.tar.gz\tisomorphisms/idris-shader-backend\t$POWERVR_REF\t$POWERVR_TABLET_SHA\t$POWERVR_TABLET_URL
+# file	source	exact_ref	sha256	upstream_url
+grease-aarch64-termux.tar.gz	isomorphisms/grease	$GREASE_TABLET_REF	$GREASE_TABLET_SHA	$GREASE_TABLET_URL
+reddit-tablet.tar.gz	isomorphisms/idric-arm-thumb	$REDDIT_REF	$REDDIT_TABLET_SHA	$REDDIT_TABLET_URL
+ike-tablet-arm64-v8a.tar.gz	dilapidated-shed/ike	$IKE_REF	$IKE_TABLET_SHA	$IKE_TABLET_URL
+google-drive-unzip.ysh	isomorphisms/cloud-storage-api	$CLOUD_STORAGE_REF	$CLOUD_STORAGE_SHA	$CLOUD_STORAGE_URL
+powervr-runner-tablet-arm64-v8a.tar.gz	isomorphisms/idris-shader-backend	$POWERVR_REF	$POWERVR_TABLET_SHA	$POWERVR_TABLET_URL
 EOF_TABLET_PAYLOADS
 
 phone_archive="$out/catfood-phone-acceptance-$bundle_ref.tar.gz"

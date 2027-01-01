@@ -52,19 +52,88 @@ device_fingerprint=$(catfood_android_getprop ro.build.fingerprint || :)
 [ -n "$device_product" ] || device_product=-
 [ -n "$device_model" ] || device_model=-
 
-# Validate every current generation before package management, acquisition,
-# cleanup, or replacement.  A corrupt generation remains intact as evidence.
-for existing_receipt in "$workspace/receipts/$target-"*.tsv; do
-    [ -f "$existing_receipt" ] || continue
-    if [ "$(cf_field "$existing_receipt" schema)" = catfood-android-evidence-v4 ] &&
-       [ "$(cf_field "$existing_receipt" target)" = "$target" ] &&
-       [ "$(cf_field "$existing_receipt" device_id)" = "$device_id" ]; then
-        sh "$root/android/check.sh" authorize "$existing_receipt" "$target" "$device_id" installation >/dev/null || {
-            printf '%s\n' 'installed content or approved obligation failed revalidation; no package effects' >&2
-            exit 3
+# Only the previous policy's data is read here. No installer or executable
+# supplied by that release is run. The caller pins both policies independently.
+validate_predecessor() (
+    old_receipt=$1
+    old_package=$(cf_field "$old_receipt" package)
+    [ "$old_receipt" = "$workspace/receipts/$target-$old_package.tsv" ] || exit 1
+    [ -z "${CATFOOD_ANDROID_ONLY:-}" ] || [ "$old_package" = "$CATFOOD_ANDROID_ONLY" ] || exit 1
+    catfood_android_package_allowed "$old_package" "$target" || exit 1
+    old_policy=${CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS:-$approved_obligations}
+    old_digest=${CATFOOD_ANDROID_PREVIOUS_OBLIGATIONS_SHA256:-$approved_obligations_sha256}
+    # An unrelated release may have left this package and receipt intact.
+    # Authenticate the supplied policy, then require the exact per-package
+    # binding (including dependencies and restrictions) in the old receipt.
+    [ -f "$old_policy" ] && [ "$(cf_hash "$old_policy")" = "$old_digest" ] &&
+        old_binding=$(sh "$root/android/obligations.sh" package-sha "$old_policy" "$old_package") &&
+        [ "$(cf_field "$old_receipt" package_obligation_sha256)" = "$old_binding" ] || {
+        printf '%s\n' 'upgrade requires the previous independently approved obligations and digest' >&2
+        exit 1
+    }
+
+    # Recover the old manifests from the reviewed projection. Its canonical
+    # sort discards row order, so use the incoming command order for launchers.
+    # Removed or renamed commands require an explicit migration.
+    old=$(mktemp -d) || exit 1
+    trap 'rm -rf "$old"' EXIT HUP INT TERM
+    awk -F '\t' -v package="$old_package" -v lane="$delivery_target" '
+        FILENAME==ARGV[1] && $1=="package" {
+            key=$2 SUBSEP $11
+            previous[key]=substr($0,9)
+            if ($2==package) {old_mode=$5; old_source=$6; count++}
+            next
         }
+        FILENAME==ARGV[2] {
+            key=$1 SUBSEP $10
+            if ($1==package) {
+                # Repository 1344038678 moved to Ashtray-Archer. The two
+                # approvals must still match their own exact source and bytes.
+                az_transfer = (package=="az-phone" || package=="az-tablet") &&
+                    old_source=="isomorphisms/az" && $5=="Ashtray-Archer/az" &&
+                    $4=="file" && $10=="az" && $11=="bin/az"
+                if (!(key in previous) || $2!=lane || $4!=old_mode ||
+                    ($5!=old_source && !az_transfer)) exit 1
+                matched++
+            }
+            if (key in previous) {print previous[key]; delete previous[key]}
+        }
+        END {
+            if (!count || matched!=count) exit 1
+            for (key in previous) print previous[key]
+        }
+    ' "$old_policy" "$packages" > "$old/packages" || exit 1
+    awk -F '\t' '$1=="delivery" {print substr($0,10)}' "$old_policy" > "$old/delivery" || exit
+    awk -F '\t' '$1!="grease" {print $1}' "$old/delivery" > "$old/tools" || exit
+    awk -F '\t' '$1=="restriction" {print substr($0,13)}' "$old_policy" > "$old/restrictions" || exit
+    awk -F '\t' 'BEGIN {print "#"} $1=="target" {print substr($0,8)}' "$old_policy" > "$old/targets" || exit
+    awk -F '\t' 'BEGIN {print "#"} $1=="conversation" {print substr($0,14)}' "$old_policy" > "$old/conversations" || exit
+    awk -F '\t' '$1=="label" {print substr($0,7)}' "$old_policy" > "$old/labels" || exit
+
+    CATFOOD_TOOLS="$old/tools" CATFOOD_ANDROID_PACKAGES="$old/packages" \
+    CATFOOD_ANDROID_DELIVERY="$old/delivery" CATFOOD_ANDROID_RESTRICTIONS="$old/restrictions" \
+    CATFOOD_ANDROID_TARGETS="$old/targets" CATFOOD_ANDROID_CONVERSATIONS="$old/conversations" \
+    CATFOOD_ANDROID_LABELS="$old/labels" CATFOOD_ANDROID_APPROVED_OBLIGATIONS="$old_policy" \
+    CATFOOD_ANDROID_APPROVED_OBLIGATIONS_SHA256="$old_digest" \
+        sh "$root/android/check.sh" predecessor "$old_receipt" "$target" "$device_id"
+)
+
+# A dependent records the hash of the entire dependency receipt. Reissuing
+# an unchanged Grease receipt would strand AZ if its download then failed.
+# Reuse a reviewed v4 dependency only under the incoming policy, including
+# its current package binding, installed bytes and device observation.
+can_reuse_installation() (
+    sh "$root/android/check.sh" authorize "$1" "$target" "$device_id" installation &&
+        exit 0
+    installed=$(cf_field "$1" package)
+    if [ -z "${CATFOOD_ANDROID_ONLY:-}" ] || [ "$installed" = "$CATFOOD_ANDROID_ONLY" ]; then
+        awk -F '\t' -v package="$installed" -v lane="$delivery_target" '
+            $2==lane && index("," $18 ",", "," package ",") {found=1}
+            END {exit !found}
+        ' "$packages" || exit 1
     fi
-done
+    sh "$root/android/check.sh" predecessor "$1" "$target" "$device_id"
+)
 
 mkdir -p "$workspace/bin" "$workspace/downloads" "$workspace/packages" "$workspace/receipts" "$cache"
 lock=$workspace/.android-install.lock
@@ -73,7 +142,42 @@ mkdir "$lock" 2>/dev/null || {
     exit 4
 }
 validation_work=$(mktemp -d "$workspace/receipts/.validation.XXXXXXXX")
-trap 'rm -rf "$validation_work"; rmdir "$lock"' EXIT HUP INT TERM
+# Switch launchers only while holding the install lock. If the final
+# observation or receipt check fails, restore the verified prior launchers.
+# A committed receipt ends the rollback window, including on a signal.
+rollback=
+finish_install() {
+    if [ -n "$rollback" ] && cmp -s "$rollback/receipt" "$receipt"; then
+        while IFS= read -r saved; do
+            mv -f "$rollback/bin/$saved" "$workspace/bin/$saved" || {
+                printf 'launcher recovery incomplete, retained %s and install lock\n' "$rollback" >&2
+                exit 4
+            }
+        done < "$rollback/commands"
+    fi
+    rm -rf "$validation_work"
+    rmdir "$lock"
+}
+trap finish_install EXIT
+trap 'exit 1' HUP INT TERM
+
+# Validate every current generation before package management, acquisition,
+# cleanup, or replacement.  A corrupt generation remains intact as evidence.
+for existing_receipt in "$workspace/receipts/$target-"*.tsv; do
+    [ -f "$existing_receipt" ] || continue
+    if [ "$(cf_field "$existing_receipt" schema)" = catfood-android-evidence-v4 ] &&
+       [ "$(cf_field "$existing_receipt" target)" = "$target" ] &&
+       [ "$(cf_field "$existing_receipt" device_id)" = "$device_id" ]; then
+        if ! can_reuse_installation "$existing_receipt" >/dev/null 2>&1; then
+            validate_predecessor "$existing_receipt" || {
+                printf '%s\n' 'installed content or approved obligation failed revalidation; no package effects' >&2
+                exit 3
+            }
+            cp "$existing_receipt" "$validation_work/${existing_receipt##*/}.previous"
+        fi
+    fi
+done
+
 PATH="$workspace/bin:$PATH"
 export PATH
 tab=$(printf '\t')
@@ -198,7 +302,7 @@ check_package_requirements() {
         receipt="$workspace/receipts/$target-$required.tsv"
         [ -f "$receipt" ] &&
         CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
-            sh "$root/android/check.sh" authorize "$receipt" "$target" "$device_id" installation >/dev/null 2>&1 &&
+            can_reuse_installation "$receipt" >/dev/null 2>&1 &&
         grep -Fqx "package_ref${tab}$expected_ref" "$receipt" 2>/dev/null &&
         grep -Fqx "installation_result${tab}PASS" "$receipt" 2>/dev/null || {
             printf '%s requires package %s at %s before installation\n' "$package" "$required" "$expected_ref" >&2
@@ -310,7 +414,7 @@ EOF_ROW
     current=0
     if [ -d "$package_dir" ] && [ -f "$receipt" ] &&
        CATFOOD_TOOLS="$tools" CATFOOD_ANDROID_DELIVERY="$delivery" CATFOOD_ANDROID_PACKAGES="$packages" \
-           sh "$root/android/check.sh" authorize "$receipt" "$target" "$device_id" installation >/dev/null 2>&1 &&
+           can_reuse_installation "$receipt" >/dev/null 2>&1 &&
        grep -Fqx "installation_result${tab}PASS" "$receipt" 2>/dev/null; then
         current=1
         while IFS="$tab" read -r command entrypoint; do
@@ -423,6 +527,19 @@ EOF_ROW
         printf '%-24s current %s\n' "$package" "$package_ref"
     fi
 
+    previous=$validation_work/$target-$package.tsv.previous
+    if [ -f "$previous" ]; then
+        cmp -s "$previous" "$receipt" || exit 3
+        backup=$validation_work/$package.rollback
+        mkdir -p "$backup/bin"
+        cp "$previous" "$backup/receipt"
+        cut -f1 "$entries_file" > "$backup/commands"
+        while IFS= read -r saved; do
+            safe_command_destination "$workspace/bin/$saved" "$mode"
+            cp -Pp "$workspace/bin/$saved" "$backup/bin/$saved"
+        done < "$backup/commands"
+        rollback=$backup
+    fi
     while IFS="$tab" read -r command entrypoint; do
         [ -n "$command" ] || continue
         # Stage-zero acquisition can defer exposure until its native runtime
@@ -433,8 +550,8 @@ EOF_ROW
         case "$mode" in
             archive|file)
                 chmod +x "$package_dir/$entrypoint"
-                rm -f "$destination"
-                ln -s "$package_dir/$entrypoint" "$destination"
+                ln -s "$package_dir/$entrypoint" "$validation_work/next-link"
+                mv -f "$validation_work/next-link" "$destination"
                 ;;
             dex-jni)
                 app_process=${CATFOOD_APP_PROCESS:-/system/bin/app_process}
@@ -520,6 +637,7 @@ EOF_ROW
         }
         mv "$receipt.tmp.$$" "$receipt"
     fi
+    rollback=
 done
 
 printf '\nCat Food %s installed all currently published packages.\n' "$target"
