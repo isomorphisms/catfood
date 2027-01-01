@@ -18,6 +18,8 @@ usage: ./catfood [--target]
        ./catfood where [tool]
        ./catfood register TOOL ROLE PATH
        ./catfood acquire TOOL COMMIT ABSOLUTE_DESTINATION workbench|producer
+       ./catfood render list
+       ./catfood render TOOL COMMIT ABSOLUTE_DESTINATION
        ./catfood plan-android-build APPLICATION_CONTRACT phone|c67|tablet SOURCE_SHA [device-specific|universal]
        ./catfood acquire-android-apk REPOSITORY SOURCE_SHA TARGET AICI_CHECKOUT OUTPUT_DIRECTORY [experimental]
        ./catfood quiet plan phone|c67 [safe|attention|aggressive]
@@ -601,6 +603,19 @@ case ${1:-} in
             }
         fi
         exec "$runtime" "$root/android/installed-apk.grease" "$2" "$target" "$workspace" /system/bin
+        ;;
+    render)
+        . "$root/ci/source-closure.sh"
+        . "$root/ci/static-render.sh"
+        if [ "$#" -eq 2 ] && [ "$2" = list ]; then
+            render_list
+        elif [ "$#" -eq 4 ]; then
+            render_stage "$2" "$3" "$4"
+        else
+            usage >&2
+            exit 2
+        fi
+        exit 0
         ;;
     acquire)
         [ "$#" -eq 5 ] || { usage >&2; exit 2; }

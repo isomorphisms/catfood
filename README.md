@@ -30,6 +30,14 @@ The entrypoint selects a device profile or workbench role:
 
 [Kitchen](https://github.com/isomorphisms/kitchen) prepares and tests commands for these targets. Cat Food owns device identity, observed storage paths, and delivery records. Kitchen uses those records when checking a command for a particular device. See [Cat Food's device and storage observations](AGENTS.md#device-identity-and-storage-paths) and [Kitchen's provenance rules](https://github.com/isomorphisms/kitchen/blob/kitchen/sources/catfood.md).
 
+## Browser delivery
+
+`./catfood render list` shows which inventory entries have a static browser
+route. `./catfood render TOOL COMMIT ABSOLUTE_DESTINATION` stages a new
+directory from a verified checkout and prints SHA-256 digests. Serve the
+directory at any prefix. See [browser routes](render/README.md) for Wegert,
+L, Cayley, Holomorphic and Indra’s Pearls.
+
 ## Android delivery
 
 A1, C67 and TAB_P10 use the same repository-side delivery architecture under [`android/`](android/README.md).
