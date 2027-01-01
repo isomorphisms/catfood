@@ -36,7 +36,7 @@ The entrypoint selects a device profile or workbench role:
 route. `./catfood render TOOL COMMIT ABSOLUTE_DESTINATION` stages a new
 directory from a verified checkout and prints SHA-256 digests. Serve the
 directory at any prefix. See [browser routes](render/README.md) for Wegert,
-L, Cayley, Holomorphic and Indra’s Pearls.
+L, Cayley, Holomorphic, Indra’s Pearls and Pauli.
 
 ## Android delivery
 

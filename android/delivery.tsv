@@ -63,4 +63,5 @@ ortho	runtime	gap:android-package-missing	gap:android-package-missing	mathematic
 kleinian-groups	runtime	gap:android-package-missing	gap:android-package-missing	mathematical-application
 theta	runtime	gap:android-package-missing	gap:android-package-missing	mathematical-application
 indras-pearls	runtime	gap:android-package-missing	gap:android-package-missing	mathematical-application
+pauli	runtime	gap:apk-not-registered	gap:apk-not-registered	hydrogen-orbital-viewer
 reddit	runtime	package:reddit-phone	package:reddit-tablet	prebuilt-DEX-JNI-command

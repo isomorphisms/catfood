@@ -32,6 +32,15 @@ under a nested prefix, before deploying.
 | Cayley | Pattern editor with the two bundled SVG examples, separate from the full Group Explorer |
 | analytic-continuation | [Holomorphic](https://github.com/isomorphismes/holomorphic/tree/e494bbf0d282fa5ace467b276e8e843d2fc144a2) with movable zeros, poles and 24 orbiting poles |
 | indras-pearls | [Indra’s Pearls](https://github.com/isomorphismes/indras-pearls/tree/e23ec43ccb5c0e49ce2974913271b067d9a0a815) with Maskit, feedback and trace controls |
+| pauli | [Pauli](https://isomorphismes.github.io/pauli/) with four hydrogen orbitals, WebGPU and a WebGL 2 fallback |
+
+For Pauli use the [browser source checkout](https://github.com/isomorphismes/pauli/tree/e3b0b802c245cd5167f3ca00b92f44c57ccfdecd/web)
+at `e3b0b802c245cd5167f3ca00b92f44c57ccfdecd`. The route stages
+only `web/index.html`. The [published snapshot](https://github.com/isomorphismes/pauli/tree/4efae9bffbfa16efc705b8946f52b316988effda)
+holds that same file at the root. The [browser check](https://github.com/isomorphismes/pauli/blob/e3b0b802c245cd5167f3ca00b92f44c57ccfdecd/web/check.cjs)
+exercises both renderers at a supplied URL and compares pixels against a
+separate calculation. To check by hand, drag the two lobes, tap through
+all four states and reset the view. The API name appears in the top bar.
 
 Holomorphic and Indra’s Pearls each keep the entire browser app in one
 `index.html` on `gh-pages`. The links above identify tested snapshots.
