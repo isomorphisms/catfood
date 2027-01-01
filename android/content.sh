@@ -121,7 +121,8 @@ cf_validate_content() (
             printf '%s\n' 'approved package obligation changed' >&2; exit 1;
         }
     fi
-    [ "$(cf_profile_hash "$cf_work/profile")" = "$(cf_field "$cf_receipt" profile_sha256)" ] || exit 1
+    cf_expected_profile=${2:-$(cf_profile_hash "$cf_work/profile")}
+    [ "$cf_expected_profile" = "$(cf_field "$cf_receipt" profile_sha256)" ] || exit 1
     awk -F '\t' -v p="$cf_package" '$1==p {print $10 "\t" $11 "\t" $12 "\t" $13 "\t" $14}' "$packages" > "$cf_work/entries"
     cf_tab=$(printf '\t')
     while IFS="$cf_tab" read -r cf_command cf_entry cf_main cf_jni cf_property; do
@@ -141,7 +142,7 @@ cf_validate_content() (
         printf '%s\t%s\n' "$cf_command" "$(cf_hash "$cf_launcher")"
     done < "$cf_work/entries" > "$cf_work/launchers"
     [ "$(cf_hash "$cf_work/launchers")" = "$(cf_field "$cf_receipt" launcher_sha256)" ] || exit 1
-    cf_dependencies "$cf_receipt" "$cf_workspace" > "$cf_work/dependencies" || exit
+    cf_dependencies "$cf_receipt" "$cf_workspace" "$3" > "$cf_work/dependencies" || exit
     [ "$(cf_hash "$cf_work/dependencies")" = "$(cf_field "$cf_receipt" dependency_sha256)" ] || {
         printf '%s\n' 'installed dependency changed' >&2; exit 1;
     }
@@ -175,7 +176,14 @@ cf_dependencies() (
     for cf_required in $cf_package_requirements; do
         [ "$cf_required" != - ] || continue
         cf_dependency=$cf_workspace/receipts/$cf_target-$cf_required.tsv
-        sh "$root/android/check.sh" receipt "$cf_dependency" "$cf_target" "$cf_device" >/dev/null || exit
+        cf_check=receipt
+        # A retained dependency may have a reviewed earlier procedure.
+        # Its own approval, observation and receipt digest still have to match.
+        if [ "${3:-}" = predecessor ] ||
+           [ "$(cf_field "$cf_dependency" installation_procedure_sha256)" != "$(cf_procedure_hash)" ]; then
+            cf_check=predecessor
+        fi
+        sh "$root/android/check.sh" "$cf_check" "$cf_dependency" "$cf_target" "$cf_device" >/dev/null || exit
         printf 'package\t%s\t%s\n' "$cf_required" "$(cf_hash "$cf_dependency")"
     done
 )

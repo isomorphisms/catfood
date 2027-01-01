@@ -428,14 +428,27 @@ validate_evidence() {
         catfood-android-evidence-v3|catfood-android-evidence-v4) ;;
         *) printf '%s\n' 'historical receipt is a declaration; acceptance NOT_VERIFIED (use schema to inspect)' >&2; return 1 ;;
     esac
-    [ "$(cf_field "$cf_validated_receipt" installation_procedure_sha256)" = "$(cf_procedure_hash)" ] || {
-        printf '%s\n' 'installation procedure changed; acceptance NOT_VERIFIED' >&2; return 1;
-    }
+    recorded_procedure=$(cf_field "$cf_validated_receipt" installation_procedure_sha256)
+    previous_profile=
+    if [ "$recorded_procedure" != "$(cf_procedure_hash)" ]; then
+        # Only the predecessor check can inspect earlier v4 installations.
+        # Compare the exact procedure/profile pair, then recheck the bytes
+        # and observe the device through the current code in every case.
+        case "$command:$recorded_procedure" in
+            predecessor:14b893293e7340bef7c88441a7b9f28e44c9165690a21e1a3a85f40d6180cc4a)
+                # c631b81d867a, before the tablet build target was added.
+                previous_profile=f132b3e965b1142f7ab176e05efa8c80b6ed514064cf4354732140388aad3f0c ;;
+            predecessor:916b152a4b39055c61ffe972addbc1d457c75741a97d4528dffd94a1cff3a8ce)
+                # 7a3b022bd531
+                previous_profile=7fe6ac19f624f47cfc608a937e82fe0302830b40a242124d919bbb57a967afe4 ;;
+            *) printf '%s\n' 'installation procedure changed; acceptance NOT_VERIFIED' >&2; return 1 ;;
+        esac
+    fi
     if [ "$(cf_field "$cf_validated_receipt" build_result)" = PASS ]; then
         printf '%s\n' 'BLOCKED: build PASS requires independent authenticated producer decision' >&2; return 1
     fi
     if [ "$(cf_field "$cf_validated_receipt" installation_result)" = PASS ]; then
-        cf_validate_content "$cf_validated_receipt" || return
+        cf_validate_content "$cf_validated_receipt" "$previous_profile" "$command" || return
     fi
     for cf_stage in launch runtime emulator physical_device; do
         if [ "$(cf_field "$cf_validated_receipt" "${cf_stage}_result")" = PASS ]; then
@@ -481,6 +494,14 @@ case "$command" in
         check_receipt "$2" "${3:-}" "${4:-}"
         if [ "$command" = receipt ]; then validate_evidence "$2"; fi
         printf 'Cat Food Android %s is valid; runtime/physical acceptance NOT_VERIFIED\n' "$command"
+        ;;
+    predecessor)
+        [ "$#" -eq 4 ] && [ -n "$3" ] && [ -n "$4" ] || exit 2
+        check_receipt "$2" "$3" "$4"
+        [ "$(cf_field "$2" schema)" = catfood-android-evidence-v4 ] || exit 1
+        [ "$(cf_field "$2" installation_result)" = PASS ] || exit 1
+        validate_evidence "$2"
+        cf_observe_receipt "$2"
         ;;
     authorize)
         [ "$#" -eq 5 ] || { printf '%s\n' 'usage: check.sh authorize RECEIPT TARGET DEVICE_ID installation' >&2; exit 2; }

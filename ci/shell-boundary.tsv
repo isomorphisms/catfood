@@ -38,6 +38,7 @@ tests/check-manifest.sh	test	sh	Stage-zero manifest failure fixtures
 tests/entrypoint.sh	test	sh	Cloud and generic Termux dispatch fixtures
 tests/targets.sh	test	sh	Target selection fixtures
 tests/android-delivery.sh	test	sh	Whole-inventory Android runtime delivery fixtures
+tests/android-az-upgrade.sh	test	sh	Stage-zero upgrade from previous AZ packages with pinned Grease archives
 tests/android-crawlspace.sh	test	sh	Crawl Space exact-build delivery, bootstrap, and no-device-build fixtures
 tests/runtime-binaries.sh	test	sh	Pinned runtime-binary digest, install, and ownership fixtures
 tests/runtime-binary-fixture.sh	test	sh	Synthetic Termux package manager and executable metadata fixtures
